@@ -17,6 +17,8 @@ Windows 11 x64, Node.js 24.22.2에서 확인했다. 모든 실행은 한 PC에�
 | `npm run demo` | 3개 통과 |
 | `node .github/scripts/package-smoke.mjs` | `@sinsickworks/crowstamp@0.1.3` 26개 파일. 빈 프로젝트에 설치한 뒤 명령, 공개 심볼 11개, 노드 시작·조회·중지 확인 |
 
+[커밋 `4a076f2`의 CI](https://github.com/sinsickworks/crowstamp/actions/runs/50641589291)에서 Ubuntu·Windows·macOS Intel·macOS arm64 각각 Node 22와 24의 8개 작업이 모두 성공했다. 이전 커밋에서 취소됐던 arm64 작업도 이번에는 실제로 실행됐다. 작업마다 `npm ci`, 단위 테스트, 종단 간 테스트와 패키지 설치를 확인했다.
+
 별도의 일회성 전환 시험에서 npm의 `@sinsickworks/raven@0.1.2`로 노드 두 개를 만들고 짝을 맺었다. 하나의 수신함에 읽지 않은 메시지를 남기고 그 노드를 멈췄다. 같은 폴더로 Crowstamp를 실행하자 신원·짝·제어 토큰·변경 본문 파일이 전과 같았고 안전 번호와 미열람 건수도 유지됐다. 기존 상대와 코드로 재연결하고 두 방향 모두 MCP로 읽고 처리 보고를 보냈다. 양쪽 판정이 모두 `applied`, `pass`였다. 공개 릴레이나 서로 다른 기기에서는 시험하지 않았다.
 
 ## 0.1.3 (배포 전, 2026-12-19)

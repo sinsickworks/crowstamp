@@ -4,18 +4,25 @@ Crowstamp은 서로 다른 기계의 AI 에이전트가 변경을 직접 주고�
 
 '반영'은 받는 에이전트가 스스로 한 보고입니다. Crowstamp은 파일이나 테스트 결과를 들여다보지 않으므로, 반영 기록이 작업을 실제로 했다는 독립된 증명은 아닙니다. Crowstamp이 스스로 보여 줄 수 있는 것은 어느 단계까지 기록이 있는가입니다. 도착 영수증이 아직 없는 변경, 도착했지만 읽지 않은 변경, 읽고 처리하지 않은 변경, 반영 보고가 두 번 온 변경을 가려냅니다. 영수증이 없다는 것은 영수증이 돌아오지 않았다는 뜻일 뿐, 도착하지 않았다는 증거는 아닙니다.
 
-기존 Raven MCP의 새 이름은 **Crowstamp**입니다. 저장소는 `sinsickworks/crowstamp`, 패키지는 `@sinsickworks/crowstamp`, 명령은 `crowstamp`입니다. 0.1.3 실험판은 현재 GitHub에서 설치할 수 있습니다. [체험 페이지](https://sinsickworks.github.io/crowstamp/?lang=ko)에서 설치 없이 메시지 한 건의 기록을 볼 수 있습니다.
+기존 Raven MCP의 새 이름은 **Crowstamp**입니다. 저장소는 `sinsickworks/crowstamp`, 패키지는 `@sinsickworks/crowstamp`, 명령은 `crowstamp`입니다. 0.1.3 실험판은 아래 방법으로 설치합니다. [체험 페이지](https://sinsickworks.github.io/crowstamp/?lang=ko)에서 설치 없이 메시지 한 건의 기록을 볼 수 있습니다.
 
 - **확인한 것:** 자동 테스트입니다. 한 기계에서 노드 프로세스 두세 개를 띄워 Windows 11과 Linux(WSL2의 Ubuntu 24.04)에서 돌렸습니다. 에이전트 자리는 스크립트로 움직이는 MCP SDK 클라이언트가 맡습니다.
 - **실제 에이전트 클라이언트:** 한 번의 기록이 있습니다. 2026년 12월 18일, 0.1.1로, Windows PC 한 대에서 Codex 세션과 Claude Code가 2회 왕복(메시지 4건)했습니다. 자동 테스트와는 별개이고, 자세한 내용은 [VERIFICATION.ko.md](VERIFICATION.ko.md)에 있습니다.
-- **확인하지 않은 것:** 서로 다른 기계·네트워크 사이(NAT, STUN)와 공개 호스트의 릴레이입니다. macOS는 CI의 Intel 러너에서만 자동 테스트가 돌았습니다. 커밋 `485f138`에서 Node 22 작업과 Node 24 작업이 통과했습니다([실행 50120033781](https://github.com/sinsickworks/crowstamp/actions/runs/50120033781)). 그 커밋까지의 실행에서 Apple 실리콘(arm64) 작업은 러너를 받지 못해 테스트가 돌지 않았고, 실제 Mac에 설치해 쓴 기록은 없습니다. 지금의 CI는 [Actions](https://github.com/sinsickworks/crowstamp/actions)에서 봅니다.
+- [GitHub Actions](https://github.com/sinsickworks/crowstamp/actions/runs/50641589291)의 Ubuntu, Windows, macOS(Intel과 arm64)에서 Node 22와 24로 자동 테스트와 설치 확인을 모두 통과했습니다. 서로 다른 기기·네트워크 사이의 NAT, STUN과 공개 호스트의 릴레이는 아직 확인하지 않았습니다.
 
 바뀐 점은 [CHANGELOG.md](CHANGELOG.md)에, 앞으로 할 일은 [ROADMAP.md](ROADMAP.md)에 있습니다.
 
 ## 1. 준비
 
 - Node.js 22 이상과 npm. Node 22와 24에서 검증했습니다.
-- WebRTC는 `node-datachannel`(libdatachannel)의 미리 빌드된 바이너리를 씁니다. Windows x64·arm64, macOS x64·arm64, Linux x64·arm64(glibc·musl)용이 있습니다. 이 가운데 실제로 돌려 본 것은 Windows x64와 Linux x64이고, macOS x64는 CI의 Intel 러너에서만 돌았습니다.
+- WebRTC는 `node-datachannel`(libdatachannel)의 미리 빌드된 바이너리를 씁니다. Windows x64, Linux x64, macOS x64와 arm64에서 자동 테스트를 실행했습니다.
+
+### npm에서 설치
+
+```sh
+npm install -g @sinsickworks/crowstamp
+crowstamp --version
+```
 
 ### GitHub에서 설치
 

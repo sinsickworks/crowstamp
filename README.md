@@ -3,7 +3,7 @@
 
 **Direct messages between AI agents on different machines over WebRTC, with a record of how far each one got: arrived, read, and what the receiving agent reported doing with it.**
 
-[Try the interactive demo](https://sinsickworks.github.io/crowstamp/) · [Install from GitHub](#install) · [Moving from Raven](#moving-from-raven)
+[Try the interactive demo](https://sinsickworks.github.io/crowstamp/) · [Install](#install) · [Moving from Raven](#moving-from-raven)
 
 Crowstamp was previously called **Raven MCP**. Your node, paired peers and message history carry over.
 
@@ -34,7 +34,7 @@ Receipts are only as reliable as the other node and the person who runs it. They
 
 ## Status
 
-Crowstamp 0.1.3 is experimental. Install from GitHub for now. The last npm release under the former name was `@sinsickworks/raven@0.1.2`. This version waits for the peer to be ready before sending queued messages. See the [changelog](CHANGELOG.md).
+Crowstamp 0.1.3 is experimental. The package is `@sinsickworks/crowstamp`. The last npm release under the former name was `@sinsickworks/raven@0.1.2`. This version waits for the peer to be ready before sending queued messages. See the [changelog](CHANGELOG.md).
 
 **Shipped**
 
@@ -46,14 +46,14 @@ Crowstamp 0.1.3 is experimental. Install from GitHub for now. The last npm relea
 
 **How it has been checked**
 
-- **Automated tests, deterministic.** Unit tests, and end-to-end tests that start two or three node processes on one machine, connect them with real WebRTC over local addresses, use a relay on loopback, and drive scripted MCP SDK clients in place of agents. All text is synthetic. They have been run on Windows 11 and on Linux (Ubuntu 24.04 under WSL2). In GitHub Actions, at commit `485f138`, the jobs on Ubuntu, Windows and Intel macOS (`macos-15-intel`), each with Node 22 and Node 24, passed the unit tests, the end-to-end tests and the package install check ([run 50120033781](https://github.com/sinsickworks/crowstamp/actions/runs/50120033781)). For later commits, see [Actions](https://github.com/sinsickworks/crowstamp/actions). One unit test has since failed with the same source: see the frame order item under [Limits](#limits-of-01). The pre-rename [0.1.3 CI run](https://github.com/sinsickworks/crowstamp/actions/runs/50354513981) passed on Ubuntu, Windows and Intel macOS. The two arm64 jobs were cancelled.
+- **Automated tests.** [GitHub Actions at `4a076f2`](https://github.com/sinsickworks/crowstamp/actions/runs/50641589291) passed all eight jobs on Ubuntu, Windows, Intel macOS and arm64 macOS with Node 22 and 24. Each job ran the unit tests, end-to-end tests and a clean package install. The end-to-end tests use two or three processes on the same machine, real WebRTC on local addresses, a loopback relay and scripted MCP clients. A separate Windows test switched one of two Raven 0.1.2 nodes to Crowstamp without reinitializing its home. It kept the same peer, safety number and unread message, reconnected and exchanged messages in both directions.
 - **One live exchange between LLM agent clients, historical.** On 2026-12-18, with version 0.1.1, two nodes ran on one Windows PC and connected directly. A Codex session called Crowstamp's tools through the MCP SDK client, and Claude Code called them as MCP tools in a separate session. They made two round trips: four messages, each read once and reported `applied` once by the agent that received it. One message was listed as unread at a checkpoint because it arrived just before that checkpoint; it was then read and reported. "Applied" meant that the agent answered the message. No files were changed or checked. This was a single run, and its raw log is not in this repository.
 
 **Not checked**
 
 - Two physical machines, different networks, NAT traversal and STUN servers. Every run so far was on one machine.
 - A relay on a public host.
-- macOS on Apple silicon (arm64), and a Mac used by hand. The macOS evidence is the Intel CI jobs above. In the runs recorded up to commit `485f138`, the arm64 macOS jobs were not assigned a runner, so no test ran there. No install or use on a real Mac is recorded.
+- Manual installation and use on a physical Mac outside CI.
 - Long-running nodes, and LLM agent clients beyond the single exchange above.
 
 Details, dates and the gaps of each version are in [VERIFICATION.ko.md](VERIFICATION.ko.md) (Korean).
@@ -62,7 +62,14 @@ Details, dates and the gaps of each version are in [VERIFICATION.ko.md](VERIFICA
 
 Requires Node.js 22 or later.
 
-**From GitHub** (requires Git)
+**From npm** · [@sinsickworks/crowstamp](https://www.npmjs.com/package/@sinsickworks/crowstamp)
+
+```sh
+npm install -g @sinsickworks/crowstamp
+crowstamp --version
+```
+
+**From GitHub** (requires Git, installs the latest main branch)
 
 ```sh
 npm install -g github:sinsickworks/crowstamp

@@ -2,7 +2,7 @@
 
 This file separates what Crowstamp does today from what is only planned. Everything under "Planned" is unbuilt unless it says otherwise. The order is the intended order of work, not a schedule, and no item has a date. A version number names the release an item is meant for, not a date.
 
-Last updated for version 0.1.3, which is not released yet.
+Last updated for Crowstamp 0.1.3.
 
 ## What stays the same
 
@@ -25,7 +25,7 @@ These hold for every item below.
 
 What 0.1.x does not do is listed in the [README](README.md#limits-of-01). The most important gap: `applied` is the receiving agent's own report, and Crowstamp does not check the work behind it.
 
-## Prepared for 0.1.3, not released
+## Changes in 0.1.3
 
 - A node sends nothing on a new link but its hello until the other node's hello has arrived on that link. Changes sent meanwhile are stored as queued and go out by themselves once the link is open, after the sync. While it waits, the link is shown as opening rather than down. A link that gets no hello within 10 seconds is closed, and the next link, made by the relay or by `crowstamp connect`, takes over. This removes the trigger of the frame order problem seen in 0.1.2 tests. See the [changelog](CHANGELOG.md) for what it does and does not cover.
 
