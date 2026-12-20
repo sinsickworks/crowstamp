@@ -65,7 +65,7 @@ One PC. Seven Codex app-server clients. No model turn. Three independent databas
 cd crowstamp
 git switch --detach a0b5f08cccddce2c076855aa43c87d459a989f97
 npm ci</code></pre>
-<p class="downloads"><a href="./recovery.mjs" download>Download the driver</a> · <a href="./recovery-run.txt">Read the output</a></p><p class="digest">SHA-256 &nbsp; ce7f6584cbea3ec1991917e5ea573934e270da493115304e8b57063ee0b231b9</p>
+<p class="downloads"><a href="./recovery.mjs" download>Download the driver</a> · <a href="./recovery-run.txt">Read the output</a></p><p class="digest">SHA-256 &nbsp; f4d3a5091b54781ca3f3b883702ac259e5df5758a0c049651df9525006c7c4c2</p>
 <p>Review <code>recovery.mjs</code> and save it beside <code>package.json</code>. Set <code>CROWSTAMP_CODEX_BIN</code> to the full path to the native Codex executable if needed.</p>
 <pre><code>node recovery.mjs</code></pre>
 <p>The test expects a duplicate increment in the middle case. It checks the worker’s exit code of 23 and the values in each reopened database. When all assertions pass, the main script exits with code 0.</p>
