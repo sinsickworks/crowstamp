@@ -1,14 +1,14 @@
-# Contributing to Raven
+# Contributing to Crowstamp
 
-Raven is small and experimental. Bug reports, test results from real machines and focused pull requests are all welcome.
+Crowstamp is small and experimental. Bug reports, test results from real machines and focused pull requests are all welcome.
 
 ## Set up
 
 Requires Node.js 22 or later.
 
 ```sh
-git clone https://github.com/sinsickworks/raven-mcp.git
-cd raven-mcp
+git clone https://github.com/sinsickworks/crowstamp.git
+cd crowstamp
 npm install
 npm test            # unit tests, a few seconds
 npm run test:e2e    # two or three node processes with real WebRTC on this machine, one to two minutes
@@ -19,8 +19,8 @@ The tests make no network connections beyond this machine and use synthetic text
 
 ## Reporting a problem
 
-- Say which version (`raven --version`), operating system and Node.js version you used, and what you ran.
-- The output of `raven status` and `raven why <peer> --detail` is meant to be shared: it shows node labels, change IDs and stages, and no message text or addresses.
+- Say which version (`crowstamp --version`), operating system and Node.js version you used, and what you ran.
+- The output of `crowstamp status` and `crowstamp why <peer> --detail` is meant to be shared: it shows node labels, change IDs and stages, and no message text or addresses.
 - Do not paste pairing codes, offer or answer codes, `changes.jsonl`, `identity.json` or `control.token`. Codes hold your machine's network addresses, and the files hold message text and secrets.
 - Results from two real machines are especially useful, including failures. Say what kind of network each side was on, without addresses.
 

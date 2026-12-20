@@ -89,7 +89,7 @@ const report = {
 mkdirSync(path.join(ROOT, 'evidence'), { recursive: true });
 writeFileSync(path.join(ROOT, 'evidence', 'repeat.json'), `${JSON.stringify(report, null, 2)}\n`);
 writeFileSync(path.join(ROOT, 'evidence', 'repeat.md'), [
-  '# Raven repeat runs',
+  '# Crowstamp repeat runs',
   '',
   `${report.date} (UTC) · ${report.environment.platform} · Node ${report.environment.node} · node-datachannel ${report.environment.nodeDatachannel} · MCP SDK ${report.environment.mcpSdk}`,
   '',

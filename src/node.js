@@ -1,4 +1,4 @@
-// The Raven node: one long-running process per person and machine. It holds
+// The Crowstamp node: one long-running process per person and machine. It holds
 // the identity, the paired peers, one WebRTC link per peer, the change store
 // and the evidence log. Agent sessions and the CLI reach it over the local
 // control connection; peers reach it only over links they signed for.
@@ -57,8 +57,8 @@ export function parseFaults(value) {
 const AGENT_METHODS = new Set(['send', 'inbox', 'apply', 'skip', 'checkpoint', 'wait', 'status', 'delivery', 'why']);
 const ADMIN_METHODS = new Set(['invite', 'accept', 'connect', 'forget', 'peers', 'status', 'delivery', 'why', 'stop']);
 
-export class RavenNode extends EventEmitter {
-  constructor(home, { faults = parseFaults(process.env.RAVEN_FAULTS), now = () => Date.now(), helloTimeoutMs } = {}) {
+export class CrowstampNode extends EventEmitter {
+  constructor(home, { faults = parseFaults(process.env.CROWSTAMP_FAULTS ?? process.env.RAVEN_FAULTS), now = () => Date.now(), helloTimeoutMs } = {}) {
     super();
     this.store = new Store(home);
     this.home = this.store.home;
@@ -321,7 +321,7 @@ export class RavenNode extends EventEmitter {
     if (this.#labelTaken(node.label, node.id)) {
       throw new CodeError(`This node keeps changes from a different node that was also called "${node.label}" and was forgotten. `
         + 'Change IDs carry the sender\'s label, so the new node\'s changes would be taken for those. '
-        + 'The other node needs another label: it has to be set up again with "raven init --label <name>" in a new home.');
+        + 'The other node needs another label: it has to be set up again with "crowstamp init --label <name>" in a new home.');
     }
     const peer = { id: node.id, label: node.label, sign: node.sign, seal: node.seal, pairedAt: new Date(this.now()).toISOString() };
     this.peers.set(peer.id, peer);
@@ -914,3 +914,6 @@ export class RavenNode extends EventEmitter {
     };
   }
 }
+
+// Compatibility with the Raven library API.
+export { CrowstampNode as RavenNode };

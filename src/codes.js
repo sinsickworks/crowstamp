@@ -29,24 +29,24 @@ export function encodeCode(identity, payload) {
 /** Parse without trusting: the caller decides which key must have signed it. */
 export function decodeCode(code) {
   const text = String(code ?? '').replace(/\s+/g, '');
-  if (!text.startsWith(PREFIX) || text.length > MAX_CODE) throw new CodeError('This is not a Raven code.');
+  if (!text.startsWith(PREFIX) || text.length > MAX_CODE) throw new CodeError('This is not a Crowstamp code.');
   const [body, signature, extra] = text.slice(PREFIX.length).split('.');
-  if (!body || !signature || extra !== undefined) throw new CodeError('This Raven code is incomplete. Copy it again in one piece.');
+  if (!body || !signature || extra !== undefined) throw new CodeError('This Crowstamp code is incomplete. Copy it again in one piece.');
   let json;
   let payload;
   try {
     json = inflateRawSync(unb64u(body), { maxOutputLength: MAX_JSON });
     payload = JSON.parse(json);
   } catch {
-    throw new CodeError('This Raven code is damaged. Copy it again in one piece.');
+    throw new CodeError('This Crowstamp code is damaged. Copy it again in one piece.');
   }
-  if (payload?.v !== 1 || !KINDS.has(payload.k)) throw new CodeError('This Raven code is from an unknown version.');
+  if (payload?.v !== 1 || !KINDS.has(payload.k)) throw new CodeError('This Crowstamp code is from an unknown version.');
   return { payload, json, signature };
 }
 
 function checkNode(node) {
   if (!node || !KEY.test(node.sign ?? '') || !KEY.test(node.seal ?? '') || !LABEL.test(node.label ?? '')) {
-    throw new CodeError('The code does not name a valid Raven node.');
+    throw new CodeError('The code does not name a valid Crowstamp node.');
   }
   if (node.id !== nodeIdOf(node.sign)) throw new CodeError('The code names a node whose ID does not match its key.');
   return { id: node.id, label: node.label, sign: node.sign, seal: node.seal };
@@ -88,7 +88,7 @@ export function readReply(decoded, invites, now = Date.now()) {
   const invite = invites.get(String(payload.n ?? ''));
   if (!invite) {
     throw new CodeError('This reply does not answer an invite that this node still has open: the invite was already used, it expired, '
-      + 'or this node was restarted after making it. Run "raven invite" again and send the new code.');
+      + 'or this node was restarted after making it. Run "crowstamp invite" again and send the new code.');
   }
   if (!sameText(replyMac(invite.secret, payload), payload.mac ?? '')) throw new CodeError('This reply was not made from our invite.');
   checkFresh(payload.at, INVITE_TTL_MS, now);

@@ -139,7 +139,7 @@ test('a fake listener that does not know the token is refused and never sees the
       for (const role of ['admin', 'agent']) {
         await assert.rejects(connectControl(store.home, role), error => {
           assert.equal(error.code, 'unverified-node', `${name}, ${role}`);
-          assert.match(error.message, /could not prove that it is this Raven node/);
+          assert.match(error.message, /could not prove that it is this Crowstamp node/);
           assert.match(error.message, /different home/);
           assert.deepEqual(scanForLeaks(error.message, [token, store.home]), []);
           return true;

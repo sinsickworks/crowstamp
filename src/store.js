@@ -15,7 +15,9 @@ import path from 'node:path';
 import { createIdentity, randomId } from './identity.js';
 
 export function defaultHome() {
-  return process.env.RAVEN_HOME ? path.resolve(process.env.RAVEN_HOME) : path.join(os.homedir(), '.raven');
+  // Keep one home for existing keys, peers, and logs across the rename.
+  const home = process.env.CROWSTAMP_HOME || process.env.RAVEN_HOME;
+  return home ? path.resolve(home) : path.join(os.homedir(), '.raven');
 }
 
 // On Windows, replacing a file fails now and then for a few milliseconds
@@ -93,7 +95,7 @@ export class Store {
   }
 
   init({ label, relay = null, stun = [] }) {
-    if (this.exists()) throw new Error(`A Raven node already exists in ${this.home}.`);
+    if (this.exists()) throw new Error(`A Crowstamp node already exists in ${this.home}.`);
     mkdirSync(this.home, { recursive: true, mode: 0o700 });
     const identity = createIdentity(label);
     writeJson(this.file('identity.json'), identity, true);
@@ -105,7 +107,7 @@ export class Store {
   }
 
   load() {
-    if (!this.exists()) throw new Error(`No Raven node in ${this.home}. Run "raven init --label <name>" first.`);
+    if (!this.exists()) throw new Error(`No Crowstamp node in ${this.home}. Run "crowstamp init --label <name>" first.`);
     this.#unterminated.clear();
     return {
       identity: readJson(this.file('identity.json')),
@@ -125,7 +127,7 @@ export class Store {
   savePeers(peers) { writeJson(this.file('peers.json'), { peers }); }
   saveState(state) { writeJson(this.file('state.json'), state); }
   // Separate a final line left by a stopped writer from the next record. A
-  // read-only load (e.g. raven config) must never edit a running node's logs.
+  // read-only load (e.g. crowstamp config) must never edit a running node's logs.
   #append(name, value) {
     const file = this.file(name);
     const line = JSON.stringify(value);

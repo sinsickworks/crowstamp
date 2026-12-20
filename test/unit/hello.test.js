@@ -91,9 +91,10 @@ const waiting = () => [...(seoul.attempts.get(B) ?? [])].find(link => link.chann
 const OPENING = { gen: null, state: 'down', waiting: 'peer-hello' };
 const DOWN = { gen: null, state: 'down' };
 
-/** An agent on seoul through `raven mcp`, as an MCP client starts it. */
+/** An agent on seoul through `crowstamp mcp`, as an MCP client starts it. */
 async function mcpAgent(home) {
   const env = getDefaultEnvironment();
+  delete env.CROWSTAMP_HOME;
   delete env.RAVEN_HOME;
   const client = new Client({ name: 'hello-test', version: '0.0.0' });
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [BIN, 'mcp', '--home', home], cwd: REPO, env, stderr: 'pipe' }));

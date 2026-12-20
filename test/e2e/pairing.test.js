@@ -1,5 +1,5 @@
 // Pairing that was interrupted, pairing again while connected, and forgetting
-// a peer, with real node processes and the raven CLI. Synthetic text only.
+// a peer, with real node processes and the crowstamp CLI. Synthetic text only.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -41,7 +41,7 @@ test('a pairing interrupted by a restart can be done again from a fresh invite',
   await seoul.restart();
   const stale = await seoul.cli(['accept', '--wait', '0'], { input: JSON.parse(reply.stdout).code });
   assert.equal(stale.code, 3);
-  assert.match(stale.stderr, /this node was restarted after making it\. Run "raven invite" again/);
+  assert.match(stale.stderr, /this node was restarted after making it\. Run "crowstamp invite" again/);
 
   const pairing = await cluster.pair(seoul, busan);
   assert.equal(pairing.link.state, 'open');

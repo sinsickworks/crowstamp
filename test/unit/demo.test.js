@@ -6,7 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 test('demo --dir refuses existing paths without changing their contents', t => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'raven-guard-'));
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'crowstamp-guard-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const marker = path.join(dir, 'keep.txt');
   writeFileSync(marker, 'existing data');

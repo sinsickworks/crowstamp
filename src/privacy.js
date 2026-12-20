@@ -1,4 +1,4 @@
-// A last check on everything Raven writes for people and agents outside the
+// A last check on everything Crowstamp writes for people and agents outside the
 // message store: no addresses, session descriptions, ICE candidates, keys,
 // pairing codes, e-mail addresses, URLs, local paths or tokens. Findings name
 // the kind only, never the match.

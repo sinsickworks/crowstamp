@@ -1,4 +1,4 @@
-// The raven command: everything a person does (set up a node, run it, pair,
+// The crowstamp command: everything a person does (set up a node, run it, pair,
 // reconnect, look at deliveries, run a relay) and the stdio MCP server an
 // agent starts. Pairing codes are printed only to the person who asked for
 // them and are never written to disk.
@@ -15,40 +15,40 @@ import { Store, defaultHome } from './store.js';
 const require = createRequire(import.meta.url);
 const VERSION = require('../package.json').version;
 
-const HELP = `raven ${VERSION} - exchange messages between AI agents over WebRTC.
+const HELP = `crowstamp ${VERSION} - exchange messages between AI agents over WebRTC.
 Track arrival, inbox reads and the outcomes reported by the receiving agent.
 
 Set up and run a node (one per person and machine):
-  raven init --label <name> [--relay <https-url>] [--stun <stun:host:port>]
-  raven up                      run the node in this terminal (Ctrl+C stops it)
-  raven stop
+  crowstamp init --label <name> [--relay <https-url>] [--stun <stun:host:port>]
+  crowstamp up                      run the node in this terminal (Ctrl+C stops it)
+  crowstamp stop
 
 Pair two nodes (both running; codes go over a channel you trust):
-  raven invite                  on the first machine: prints an invite code
-  raven accept [code]           on the other machine: prints a reply code
+  crowstamp invite                  on the first machine: prints an invite code
+  crowstamp accept [code]           on the other machine: prints a reply code
                                 (without [code], paste it on standard input)
-  raven accept [reply code]     back on the first machine: paired
-  raven peers                   peers, link state and safety numbers
-  raven forget <peer>           unpair; its records stay on this node and
+  crowstamp accept [reply code]     back on the first machine: paired
+  crowstamp peers                   peers, link state and safety numbers
+  crowstamp forget <peer>           unpair; its records stay on this node and
                                 come back if you pair with it again. Once it
                                 has sent changes here, a different node with
                                 its label cannot pair with this one
 
 Reconnect without a relay:
-  raven connect <peer>          prints an offer code; the peer accepts it and
+  crowstamp connect <peer>          prints an offer code; the peer accepts it and
                                 sends back an answer code for you to accept
 
 Look at deliveries (exit code 0 pass, 1 fail, 2 pending, 3 error):
-  raven status
-  raven delivery [--peer <name>] [--id <change>]
-  raven why <peer> [--since all|last_link|last_session]
+  crowstamp status
+  crowstamp delivery [--peer <name>] [--id <change>]
+  crowstamp why <peer> [--since all|last_link|last_session]
 
 Other:
-  raven config [--relay <https-url> | --no-relay] [--stun <url> ... | --no-stun]
-  raven relay [--host 127.0.0.1] [--port 8787]   run a reference relay
-  raven mcp                     MCP server over stdio for one agent session
+  crowstamp config [--relay <https-url> | --no-relay] [--stun <url> ... | --no-stun]
+  crowstamp relay [--host 127.0.0.1] [--port 8787]   run a reference relay
+  crowstamp mcp                     MCP server over stdio for one agent session
 
-Options: --home <dir> (default RAVEN_HOME or ~/.raven), --json, --ascii, --detail`;
+Options: --home <dir> (default CROWSTAMP_HOME, then RAVEN_HOME, then ~/.raven), --json, --ascii, --detail`;
 
 const OPTIONS = {
   home: { type: 'string' },
@@ -122,8 +122,8 @@ const commands = {
     const store = new Store(home);
     const identity = store.init({ label: values.label, relay: values.relay ? relayUrl(values.relay) : null, stun: stunList(values.stun) });
     if (values.json) return json({ node: identity.label, home: store.home });
-    print(`Created Raven node "${identity.label}" in ${store.home}`);
-    print('Next: run "raven up", then pair with "raven invite" or "raven accept".');
+    print(`Created Crowstamp node "${identity.label}" in ${store.home}`);
+    print('Next: run "crowstamp up", then pair with "crowstamp invite" or "crowstamp accept".');
     return EXIT.pass;
   },
 
@@ -139,13 +139,13 @@ const commands = {
     if (values.json) return json(config);
     print(`relay: ${config.relay ?? 'none'}`);
     print(`stun: ${config.stun.length ? config.stun.join(', ') : 'none'}`);
-    print('Restart the node ("raven stop", then "raven up") for changes to take effect.');
+    print('Restart the node ("crowstamp stop", then "crowstamp up") for changes to take effect.');
     return EXIT.pass;
   },
 
   async up({ home, values }) {
-    const { RavenNode } = await import('./node.js');
-    const node = new RavenNode(home);
+    const { CrowstampNode } = await import('./node.js');
+    const node = new CrowstampNode(home);
     await node.start();
     const name = id => node.peers.get(id)?.label ?? 'a peer';
     node.on('event', event => {
@@ -167,7 +167,7 @@ const commands = {
       if (!values.json && /^10*$/.test(String(count))) print(`${new Date().toTimeString().slice(0, 8)}  ignored ${count} relay message(s) that were not from a paired peer`);
     });
     const peers = [...node.peers.values()].map(peer => peer.label);
-    print(`raven · ${node.self.label} is up. Relay: ${node.config.relay ? 'on' : 'off'}. STUN: ${node.config.stun?.length ? 'on' : 'off'}. Peers: ${peers.length ? peers.join(', ') : 'none yet'}.`);
+    print(`crowstamp · ${node.self.label} is up. Relay: ${node.config.relay ? 'on' : 'off'}. STUN: ${node.config.stun?.length ? 'on' : 'off'}. Peers: ${peers.length ? peers.join(', ') : 'none yet'}.`);
     const quit = async () => {
       await node.stop();
       process.exit(0);
@@ -192,7 +192,7 @@ const commands = {
     print('');
     print(result.code);
     print('');
-    print('They run "raven accept" with it and send you back a reply code, which you accept the same way.');
+    print('They run "crowstamp accept" with it and send you back a reply code, which you accept the same way.');
     return EXIT.pass;
   },
 
@@ -210,7 +210,7 @@ const commands = {
         print(`Compare it with ${result.peer} over the phone or in person: if it differs, someone changed the codes.`);
       }
       const note = link ? null : openingNote(result.peer, (await admin(home, 'peers')).find(peer => peer.name === result.peer)?.link);
-      print(link ? `Connected: link ${link.gen} to ${result.peer} is open.` : note ? `${note} See "raven peers".` : `Not connected to ${result.peer} yet. Both nodes must be running and able to reach each other; see "raven peers".`);
+      print(link ? `Connected: link ${link.gen} to ${result.peer} is open.` : note ? `${note} See "crowstamp peers".` : `Not connected to ${result.peer} yet. Both nodes must be running and able to reach each other; see "crowstamp peers".`);
       return EXIT.pass;
     }
     if (values.json) return json(result);
@@ -227,10 +227,10 @@ const commands = {
 
   async connect({ home, values, args }) {
     const peer = args[0] ?? values.peer;
-    if (!peer) throw new UsageError('Name the peer: raven connect <peer>');
+    if (!peer) throw new UsageError('Name the peer: crowstamp connect <peer>');
     const result = await admin(home, 'connect', { peer });
     if (values.json) return json(result);
-    print(`Offer for ${result.peer}, valid for ${result.expiresInMinutes} minutes. Send it to ${result.peer}; they run "raven accept" and send back an answer.`);
+    print(`Offer for ${result.peer}, valid for ${result.expiresInMinutes} minutes. Send it to ${result.peer}; they run "crowstamp accept" and send back an answer.`);
     print('');
     print(result.code);
     return EXIT.pass;
@@ -238,11 +238,11 @@ const commands = {
 
   async forget({ home, values, args }) {
     const peer = args[0] ?? values.peer;
-    if (!peer) throw new UsageError('Name the peer: raven forget <peer>');
+    if (!peer) throw new UsageError('Name the peer: crowstamp forget <peer>');
     const result = await admin(home, 'forget', { peer });
     if (values.json) return json(result);
     print(`Forgot ${result.peer}: this node no longer accepts codes or connections from it, and its changes are hidden from agents and reports.`);
-    print(`Nothing was deleted from the logs. Pair with ${result.peer} again ("raven invite") to bring its records back.`);
+    print(`Nothing was deleted from the logs. Pair with ${result.peer} again ("crowstamp invite") to bring its records back.`);
     print(`If ${result.peer} sent changes to this node, a different node called "${result.peer}" cannot pair with it: change IDs carry the label. That node needs another label.`);
     return EXIT.pass;
   },
@@ -250,7 +250,7 @@ const commands = {
   async peers({ home, values }) {
     const peers = await admin(home, 'peers');
     if (values.json) return json(peers);
-    if (!peers.length) print('No peers yet. Pair with "raven invite" or "raven accept".');
+    if (!peers.length) print('No peers yet. Pair with "crowstamp invite" or "crowstamp accept".');
     for (const peer of peers) {
       const session = peer.session ? `agent session ${peer.session.gen}${peer.session.active ? ' active' : ''}` : 'no agent session seen';
       print(`${peer.name.padEnd(16)} ${linkText(peer.link).padEnd(14)} ${session.padEnd(26)} safety ${peer.safety}`);
@@ -265,7 +265,7 @@ const commands = {
   async status({ home, values }) {
     const status = await admin(home, 'status');
     if (values.json) return json(status);
-    print(`raven · ${status.node}   relay ${status.relay ? 'on' : 'off'}   STUN ${status.stun ? 'on' : 'off'}   agent sessions ${status.agentSessions}`);
+    print(`crowstamp · ${status.node}   relay ${status.relay ? 'on' : 'off'}   STUN ${status.stun ? 'on' : 'off'}   agent sessions ${status.agentSessions}`);
     print(`peers: ${status.peers.length ? status.peers.map(peer => `${peer.name} (${linkText(peer.link)})`).join(', ') : 'none'}`);
     print(`inbox: ${status.inbox.unread} unread`);
     print(`sent: ${status.sent.fail} fail · ${status.sent.pass} pass · ${status.sent.pending} pending`);
@@ -285,7 +285,7 @@ const commands = {
 
   async why({ home, values, args }) {
     const peer = args[0] ?? values.peer;
-    if (!peer) throw new UsageError('Name the peer: raven why <peer>');
+    if (!peer) throw new UsageError('Name the peer: crowstamp why <peer>');
     const since = values.since ?? 'all';
     if (!SINCE.includes(since)) throw new UsageError(`--since is one of ${SINCE.join(', ')}.`);
     const why = await admin(home, 'why', { peer, since });
@@ -304,7 +304,7 @@ const commands = {
       server.once('error', reject);
       server.listen(port, host, resolve);
     });
-    print(`Raven relay listening on port ${server.address().port} (${host === '127.0.0.1' || host === 'localhost' ? 'this machine only' : 'network'}).`);
+    print(`Crowstamp relay listening on port ${server.address().port} (${host === '127.0.0.1' || host === 'localhost' ? 'this machine only' : 'network'}).`);
     print('It keeps sealed reconnection messages for two minutes and never sees changes. Put it behind https to use it between machines.');
     const quit = () => server.close(() => process.exit(0));
     process.once('SIGINT', quit);
@@ -313,8 +313,8 @@ const commands = {
   },
 
   async mcp({ home }) {
-    const { serveRaven } = await import('./mcp.js');
-    serveRaven({ home });
+    const { serveCrowstamp } = await import('./mcp.js');
+    serveCrowstamp({ home });
     return new Promise(() => {});
   }
 };
@@ -350,7 +350,7 @@ export async function main(argv = process.argv.slice(2)) {
       process.stderr.write(`${error.message}\n`);
       return EXIT.usage;
     }
-    process.stderr.write(`raven: ${error.message}\n`);
+    process.stderr.write(`crowstamp: ${error.message}\n`);
     return EXIT.error;
   }
 }

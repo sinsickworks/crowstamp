@@ -34,7 +34,7 @@ test('the scanner finds addresses, descriptions, candidates, keys, codes and pat
   assert.throws(() => assertNoLeaks({ text: '10.0.0.1' }), /withheld/);
 });
 
-test('ordinary Raven output passes the scanner', () => {
+test('ordinary Crowstamp output passes the scanner', () => {
   const s = scenario().send(1).arrived(1).session(1, 'inbox').session(2, 'start').checkpoint(2, { unread: [1] }).send(2).resend(2, 2).arrived(2).arrived(2, { dup: true }).read(2, 3).applied(2, 3);
   const report = judge(s.view());
   assert.deepEqual(scanForLeaks(report), []);

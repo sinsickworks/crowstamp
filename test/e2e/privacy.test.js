@@ -57,7 +57,7 @@ before(async () => {
     const other = node === seoul ? 'busan' : 'seoul';
     for (const args of [['status'], ['status', '--json'], ['peers'], ['peers', '--json'], ['delivery', '--detail'], ['delivery', '--json'], ['why', other, '--detail'], ['why', other, '--json']]) {
       const result = await node.cli(args);
-      outputs.push([`${node.label} raven ${args.join(' ')}`, result.stdout + result.stderr]);
+      outputs.push([`${node.label} crowstamp ${args.join(' ')}`, result.stdout + result.stderr]);
     }
   }
   await a.close();

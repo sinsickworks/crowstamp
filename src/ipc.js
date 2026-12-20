@@ -66,13 +66,13 @@ export class ControlError extends Error {
   }
 }
 
-const unverified = () => new ControlError('unverified-node', 'Whatever answers on this node\'s control connection could not prove that it is this Raven node. '
-  + 'Another program may be listening there, or the node was started from a different home or by an older version of Raven. '
-  + 'Nothing secret was sent to it. Stop that process, then start the node again with "raven up".');
+const unverified = () => new ControlError('unverified-node', 'Whatever answers on this node\'s control connection could not prove that it is this Crowstamp node. '
+  + 'Another program may be listening there, or the node was started from a different home or by an older version of Crowstamp. '
+  + 'Nothing secret was sent to it. Stop that process, then start the node again with "crowstamp up".');
 
 const silent = ms => new ControlError('not-answering', `The handshake on this node's control connection did not finish within ${ms / 1000} seconds. `
   + 'The node may be too busy to answer, or another program may be listening there in its place. Nothing secret was sent to it. '
-  + 'Try again; if it keeps happening, end the node\'s process and anything else that may be listening in its place, then start the node again with "raven up".');
+  + 'Try again; if it keeps happening, end the node\'s process and anything else that may be listening in its place, then start the node again with "crowstamp up".');
 
 /**
  * handlers.open(role) -> context, handlers.call(context, method, params) -> result,
@@ -143,21 +143,21 @@ export async function serveControl(home, token, handlers, { handshakeMs = HANDSH
   const prior = process.platform !== 'win32' && lstatSync(where, { throwIfNoEntry: false });
   if (prior) {
     // Only reclaim an abandoned socket owned by this user.
-    if (!prior.isSocket() || prior.uid !== process.getuid()) throw new Error('The Raven control socket path is occupied.');
+    if (!prior.isSocket() || prior.uid !== process.getuid()) throw new Error('The Crowstamp control socket path is occupied.');
     const state = await new Promise(resolve => {
       const probe = net.connect(where);
       probe.once('connect', () => { probe.destroy(); resolve('active'); });
       probe.once('error', error => resolve(error.code));
     });
-    if (state === 'active') throw new Error('A Raven node is already running for this home.');
+    if (state === 'active') throw new Error('A Crowstamp node is already running for this home.');
     if (state === 'ECONNREFUSED') {
       const current = lstatSync(where, { throwIfNoEntry: false });
       if (current && current.dev === prior.dev && current.ino === prior.ino) unlinkSync(where);
-    } else if (state !== 'ENOENT') throw new Error('Cannot check the Raven control socket.');
+    } else if (state !== 'ENOENT') throw new Error('Cannot check the Crowstamp control socket.');
   }
   await new Promise((resolve, reject) => {
     server.once('error', error => reject(error.code === 'EADDRINUSE'
-      ? new Error('A Raven node is already running for this home.')
+      ? new Error('A Crowstamp node is already running for this home.')
       : error));
     server.listen(where, resolve);
   });
@@ -176,7 +176,7 @@ export async function serveControl(home, token, handlers, { handshakeMs = HANDSH
  */
 export async function connectControl(home, role, { handshakeMs = HANDSHAKE_MS } = {}) {
   const store = new Store(home);
-  if (!store.exists()) throw new ControlError('no-node', `No Raven node in ${store.home}. Run "raven init --label <name>" first.`);
+  if (!store.exists()) throw new ControlError('no-node', `No Crowstamp node in ${store.home}. Run "crowstamp init --label <name>" first.`);
   const token = store.token();
   const socket = net.connect(controlPath(home));
   const pending = new Map();
@@ -202,7 +202,7 @@ export async function connectControl(home, role, { handshakeMs = HANDSHAKE_MS } 
     write(socket, { nonce: mine });
   });
   socket.on('error', () => {
-    if (!connected) stop(new ControlError('not-running', 'The Raven node is not running. Start it with "raven up".'));
+    if (!connected) stop(new ControlError('not-running', 'The Crowstamp node is not running. Start it with "crowstamp up".'));
   });
   const onLine = line => {
     let message;
@@ -249,7 +249,7 @@ export async function connectControl(home, role, { handshakeMs = HANDSHAKE_MS } 
   socket.on('close', () => {
     closed = true;
     hello?.reject(new ControlError('closed', 'The node closed the connection.'));
-    for (const waiter of pending.values()) waiter.reject(new ControlError('closed', 'The Raven node stopped.'));
+    for (const waiter of pending.values()) waiter.reject(new ControlError('closed', 'The Crowstamp node stopped.'));
     pending.clear();
   });
   let info;
@@ -262,7 +262,7 @@ export async function connectControl(home, role, { handshakeMs = HANDSHAKE_MS } 
     info,
     get closed() { return closed; },
     call(method, params = {}) {
-      if (closed) return Promise.reject(new ControlError('closed', 'The Raven node is not running. Start it with "raven up".'));
+      if (closed) return Promise.reject(new ControlError('closed', 'The Crowstamp node is not running. Start it with "crowstamp up".'));
       const id = next++;
       return new Promise((resolve, reject) => {
         pending.set(id, { resolve, reject });

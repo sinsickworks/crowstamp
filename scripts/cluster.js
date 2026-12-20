@@ -1,5 +1,5 @@
-// Runs real Raven nodes as separate processes on this machine, each with its
-// own home, and drives them the way people and agents do: the raven CLI for
+// Runs real Crowstamp nodes as separate processes on this machine, each with its
+// own home, and drives them the way people and agents do: the crowstamp CLI for
 // people, the official MCP SDK client over stdio for agents. Used by the demo
 // and the end-to-end tests. Nothing here talks to anything outside this machine.
 
@@ -12,17 +12,18 @@ import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotoc
 import { connectControl } from '../src/ipc.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const BIN = path.join(ROOT, 'bin', 'raven.js');
+export const BIN = path.join(ROOT, 'bin', 'crowstamp.js');
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 function baseEnv(extra = {}) {
   const env = { ...getDefaultEnvironment(), ...extra };
+  delete env.CROWSTAMP_HOME;
   delete env.RAVEN_HOME;
   return env;
 }
 
-/** Run one raven CLI command to completion. */
+/** Run one crowstamp CLI command to completion. */
 export function cli(args, { input, env = {}, timeoutMs = 60_000 } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [BIN, ...args], { cwd: ROOT, env: baseEnv(env), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
@@ -32,7 +33,7 @@ export function cli(args, { input, env = {}, timeoutMs = 60_000 } = {}) {
     child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
     const timer = setTimeout(() => {
       child.kill();
-      reject(new Error(`raven ${args[0]} timed out`));
+      reject(new Error(`crowstamp ${args[0]} timed out`));
     }, timeoutMs);
     child.on('error', reject);
     child.on('close', code => {
@@ -69,7 +70,7 @@ export class NodeProcess {
 
   async start({ faults = '' } = {}) {
     if (this.child) throw new Error(`${this.label} is already running`);
-    const env = baseEnv(faults ? { RAVEN_FAULTS: faults } : {});
+    const env = baseEnv(faults ? { CROWSTAMP_FAULTS: faults } : {});
     const child = spawn(process.execPath, [BIN, 'up', '--home', this.home], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     this.child = child;
     this.exited = new Promise(resolve => child.on('exit', code => {
@@ -134,7 +135,7 @@ export class NodeProcess {
     }, { timeoutMs, what: `${this.label}'s link to ${name}` });
   }
 
-  /** Start an agent session: a real MCP client running `raven mcp` over stdio. */
+  /** Start an agent session: a real MCP client running `crowstamp mcp` over stdio. */
   async agent({ name = 'agent', modern = false } = {}) {
     const transport = new StdioClientTransport({
       command: process.execPath,
@@ -196,7 +197,7 @@ export class Cluster {
   async node(label, { relay = null, faults = '', start = true } = {}) {
     const home = path.join(this.dir, label);
     const init = await cli(['init', '--label', label, '--home', home, ...(relay ? ['--relay', relay] : [])]);
-    if (init.code !== 0) throw new Error(`raven init failed: ${init.stderr}`);
+    if (init.code !== 0) throw new Error(`crowstamp init failed: ${init.stderr}`);
     const node = new NodeProcess(this, label, home);
     this.nodes.push(node);
     if (start) await node.start({ faults });

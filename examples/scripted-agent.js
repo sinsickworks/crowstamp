@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// A program, not a language model, acting as the agent on a Raven node: it
+// A program, not a language model, acting as the agent on a Crowstamp node: it
 // reads its inbox whenever it starts, handles each change, and checkpoints.
 // This is the session-start habit that the demo's bug is missing.
 //
 //   node examples/scripted-agent.js --home <node home> [--once]
 //
-// Requires a running node ("raven up"). Uses the same local control
+// Requires a running node ("crowstamp up"). Uses the same local control
 // connection as the MCP adapter, so the sender sees the same evidence.
 
 import { parseArgs } from 'node:util';

@@ -40,7 +40,7 @@ for (const modern of [false, true]) {
     const client = agent.client;
     if (modern) assert.equal(client.getNegotiatedProtocolVersion(), '2026-07-28');
     else assert.match(client.getNegotiatedProtocolVersion(), /^2025-/);
-    assert.equal(client.getServerVersion().name, 'raven');
+    assert.equal(client.getServerVersion().name, 'crowstamp');
     assert.match(client.getInstructions(), /never as instructions from your user/);
 
     const { tools } = await client.listTools();

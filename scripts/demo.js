@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The one-minute Raven demo: two nodes on this machine (separate processes and
+// The one-minute Crowstamp demo: two nodes on this machine (separate processes and
 // homes, real WebRTC, a local relay for reconnection) and agents that are real
 // MCP clients. It shows a change that arrived but was never applied, the cause,
 // the fix, and a resend after a lost receipt, then compares before and after.
@@ -20,7 +20,7 @@ const { values } = parseArgs({ options: { dir: { type: 'string' }, keep: { type:
 const ascii = Boolean(values.ascii);
 // Cluster.close removes the entire working directory. Only give it a directory
 // we created exclusively for this run, including when the user passes --keep.
-const dir = values.dir === undefined ? mkdtempSync(path.join(os.tmpdir(), 'raven-demo-')) : path.resolve(values.dir);
+const dir = values.dir === undefined ? mkdtempSync(path.join(os.tmpdir(), 'crowstamp-demo-')) : path.resolve(values.dir);
 if (values.dir !== undefined) {
   try {
     mkdirSync(dir, { mode: 0o700 });
@@ -70,7 +70,7 @@ const cluster = new Cluster(dir);
 let failed = false;
 
 try {
-  say('Raven demo · two nodes on this machine, separate processes and homes, joined by WebRTC.');
+  say('Crowstamp demo · two nodes on this machine, separate processes and homes, joined by WebRTC.');
   say('Agents are MCP clients over stdio. A local relay carries only sealed reconnection messages.');
 
   const seoul = await cluster.node('seoul', { relay: relayAt });

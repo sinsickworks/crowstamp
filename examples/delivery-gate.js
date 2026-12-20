@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Use Raven's verdict as a gate, for example before a script hands work over:
+// Use Crowstamp's verdict as a gate, for example before a script hands work over:
 // exit 0 when every change sent to a peer was applied or skipped, 1 when the
 // evidence shows a failure, 2 while something is still pending.
 //

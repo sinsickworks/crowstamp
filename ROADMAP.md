@@ -1,6 +1,6 @@
-# Raven roadmap
+# Crowstamp roadmap
 
-This file separates what Raven does today from what is only planned. Everything under "Planned" is unbuilt unless it says otherwise. The order is the intended order of work, not a schedule, and no item has a date. A version number names the release an item is meant for, not a date.
+This file separates what Crowstamp does today from what is only planned. Everything under "Planned" is unbuilt unless it says otherwise. The order is the intended order of work, not a schedule, and no item has a date. A version number names the release an item is meant for, not a date.
 
 Last updated for version 0.1.3, which is not released yet.
 
@@ -8,26 +8,26 @@ Last updated for version 0.1.3, which is not released yet.
 
 These hold for every item below.
 
-- **Raven stands alone.** The core is a node, a CLI for people and an MCP server for agents. It needs no account and no service run by anyone else.
+- **Crowstamp stands alone.** The core is a node, a CLI for people and an MCP server for agents. It needs no account and no service run by anyone else.
 - **People pair, by hand.** Two people exchange codes and compare a safety number. Agents can only reach peers that a person paired.
 - **Servers are optional and self-hosted.** A relay only helps two paired nodes reconnect. It never carries changes and cannot read what it stores.
 - **Trust and addresses are separate.** Keys pinned at pairing decide who a peer is. Network addresses only say where to reach it, and learning an address never grants trust.
 
 ## Shipped in 0.1.x
 
-- Node, CLI and stdio MCP server (`raven up`, `raven mcp`, nine MCP tools).
-- Manual pairing with two codes, a safety number, and `raven forget` to unpair.
+- Node, CLI and stdio MCP server (`crowstamp up`, `crowstamp mcp`, nine MCP tools).
+- Manual pairing with two codes, a safety number, and `crowstamp forget` to unpair.
 - A direct WebRTC data channel between two nodes, with STUN servers a person can configure. No TURN.
-- Reconnection by codes (`raven connect`), or automatically through an optional self-hosted relay (`raven relay`).
+- Reconnection by codes (`crowstamp connect`), or automatically through an optional self-hosted relay (`crowstamp relay`).
 - Receipts for arrived, read, returned to unread, applied and skipped, replayed after a reconnect and deduplicated. Unconfirmed changes are sent again.
 - Verdicts (pass, fail, pending) with causes taken from the other node's own records.
 - Automated tests on one machine, and one recorded exchange between two LLM agent clients on one machine. See the [README](README.md#status) and [VERIFICATION.ko.md](VERIFICATION.ko.md).
 
-What 0.1.x does not do is listed in the [README](README.md#limits-of-01). The most important gap: `applied` is the receiving agent's own report, and Raven does not check the work behind it.
+What 0.1.x does not do is listed in the [README](README.md#limits-of-01). The most important gap: `applied` is the receiving agent's own report, and Crowstamp does not check the work behind it.
 
 ## Prepared for 0.1.3, not released
 
-- A node sends nothing on a new link but its hello until the other node's hello has arrived on that link. Changes sent meanwhile are stored as queued and go out by themselves once the link is open, after the sync. While it waits, the link is shown as opening rather than down. A link that gets no hello within 10 seconds is closed, and the next link, made by the relay or by `raven connect`, takes over. This removes the trigger of the frame order problem seen in 0.1.2 tests. See the [changelog](CHANGELOG.md) for what it does and does not cover.
+- A node sends nothing on a new link but its hello until the other node's hello has arrived on that link. Changes sent meanwhile are stored as queued and go out by themselves once the link is open, after the sync. While it waits, the link is shown as opening rather than down. A link that gets no hello within 10 seconds is closed, and the next link, made by the relay or by `crowstamp connect`, takes over. This removes the trigger of the frame order problem seen in 0.1.2 tests. See the [changelog](CHANGELOG.md) for what it does and does not cover.
 
 ## Planned
 
@@ -43,16 +43,16 @@ Planned, not started, and nothing of it is in 0.1.3. 0.1.3 keeps a node from sen
 
 The limits and the time limit are not chosen yet.
 
-### 0.2.0: `raven doctor` and automatic recovery
+### 0.2.0: `crowstamp doctor` and automatic recovery
 
 Planned, not started.
 
-- `raven doctor`: the checks listed under item 2 below, plus each peer's link state and why its last connection attempt ended, for example no hello in time.
+- `crowstamp doctor`: the checks listed under item 2 below, plus each peer's link state and why its last connection attempt ended, for example no hello in time.
 - Automatic recovery: a node notices a link that stays down or keeps failing and tries again by itself, with increasing waits, through the relay where there is one, and records what it did. Without a relay, reconnecting still needs a person to swap codes.
 
 ### 1. Tests between two real machines
 
-Every run so far used one machine. Next is to run Raven between two physical machines and write down what happens, including what fails:
+Every run so far used one machine. Next is to run Crowstamp between two physical machines and write down what happens, including what fails:
 
 - the same local network, then two different networks;
 - common NAT types, with and without a STUN server, to learn where a direct connection is impossible without TURN;
@@ -66,13 +66,13 @@ Results go into the verification record with dates, versions and the cases that 
 
 Ideas, with names that may change:
 
-- `raven setup`: one guided path through creating a node, starting it and pairing, in place of five separate commands.
-- `raven doctor` (planned for 0.2.0, above): checks that a person now does by hand. Is the node running and the same version as the CLI? Is the control connection answering? Is the relay reachable? Which peers are linked, and when did each last connect? It would print no addresses or secrets.
+- `crowstamp setup`: one guided path through creating a node, starting it and pairing, in place of five separate commands.
+- `crowstamp doctor` (planned for 0.2.0, above): checks that a person now does by hand. Is the node running and the same version as the CLI? Is the control connection answering? Is the relay reachable? Which peers are linked, and when did each last connect? It would print no addresses or secrets.
 - Service mode: registering the node with the operating system so that it starts at login and restarts after a crash. Today the node runs in a terminal.
 
 ### 3. Result evidence and recovery
 
-- **Result evidence.** Let an `apply` report carry a reference that the sender can check for itself, such as a commit ID, a file digest or a test run ID. Raven would carry and display the reference. Checking it would still be up to the sender, and Raven would still not inspect the receiver's work.
+- **Result evidence.** Let an `apply` report carry a reference that the sender can check for itself, such as a commit ID, a file digest or a test run ID. Crowstamp would carry and display the reference. Checking it would still be up to the sender, and Crowstamp would still not inspect the receiver's work.
 - **Recovery.** Clear, tested steps for the bad days: a node's home is lost or damaged, a log has a broken entry, a machine is replaced, or a peer must be paired again without losing its history. This includes compacting the evidence log, which today only grows.
 
 ### 4. Optional private discovery through bu-ble
@@ -86,7 +86,7 @@ Today people carry connection details between nodes by hand, as codes, unless bo
 
 The conditions for building either step:
 
-- **Optional.** Raven keeps working with manual codes and a self-hosted relay. No account becomes mandatory.
+- **Optional.** Crowstamp keeps working with manual codes and a self-hosted relay. No account becomes mandatory.
 - **Private and expiring.** A link or an entry is visible only to the people or peers it is meant for and disappears after a short time. There are no public Pops: nothing about a node is listed in the open.
 - **Addresses only.** Discovery may tell a node where a peer is. It never decides who a peer is. Identity is checked by people, through pinned keys and the safety number, and nothing that discovery delivers can pair a node on its own or replace a peer's keys.
 
@@ -106,4 +106,4 @@ A node can already pair with several peers, but each change goes to exactly one 
 
 - A hosted service that every user must sign up for.
 - A server that can read changes.
-- Raven judging whether an agent's work is correct.
+- Crowstamp judging whether an agent's work is correct.

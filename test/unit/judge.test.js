@@ -141,7 +141,7 @@ test('why_not_applied narrows to one peer and lists both directions', () => {
   const text = formatWhy(why);
   assert.match(text, /^Why not applied · seoul → busan · all changes · link 1 connected/);
   assert.match(text, /FAIL · 1 fail · 1 pass · 0 pending$/);
-  assert.match(formatReport(judge(s.view())), /^raven · sent by seoul/);
+  assert.match(formatReport(judge(s.view())), /^crowstamp · sent by seoul/);
 });
 
 test('a checkpoint brings older unread and unhandled changes into a recent view', () => {

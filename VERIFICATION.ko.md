@@ -1,12 +1,27 @@
-# Raven 검증 기록
+# Crowstamp 검증 기록
+
+이전 이름은 Raven MCP다. 당시 버전의 명령과 패키지 이름은 기록에 그대로 남겼다.
 
 버전마다 무엇을 어떻게 돌렸는지 날짜와 함께 남긴다. 최근 기록이 위에 있다. 시각은 한국 시간(KST)이다.
 
 기록은 두 가지로 나누어 적는다. **자동 테스트**는 정해진 대로 움직이는 스크립트가 에이전트 자리를 맡아 되풀이할 수 있는 실행이다. **실제 에이전트 클라이언트 실행**은 언어 모델이 움직이는 클라이언트가 도구를 부른 실행이고, 있었던 일의 기록일 뿐 되풀이를 보장하지 않는다. 한쪽이 다른 쪽을 대신하지 않는다.
 
+## Crowstamp로 이름 변경 (0.1.3, 2026-12-21)
+
+Windows 11 x64, Node.js 24.22.2에서 확인했다. 모든 실행은 한 PC에서 자동화한 테스트다.
+
+| 명령 | 결과 |
+| --- | --- |
+| `npm test` | 79개 중 78개 통과, 유닉스 전용 1개 건너뜀 |
+| `npm run test:e2e` | 30개 통과. 두 MCP 버전 협상에서 서버 이름 `crowstamp`와 기존 도구 9개 확인 |
+| `npm run demo` | 3개 통과 |
+| `node .github/scripts/package-smoke.mjs` | `@sinsickworks/crowstamp@0.1.3` 26개 파일. 빈 프로젝트에 설치한 뒤 명령, 공개 심볼 11개, 노드 시작·조회·중지 확인 |
+
+별도의 일회성 전환 시험에서 npm의 `@sinsickworks/raven@0.1.2`로 노드 두 개를 만들고 짝을 맺었다. 하나의 수신함에 읽지 않은 메시지를 남기고 그 노드를 멈췄다. 같은 폴더로 Crowstamp를 실행하자 신원·짝·제어 토큰·변경 본문 파일이 전과 같았고 안전 번호와 미열람 건수도 유지됐다. 기존 상대와 코드로 재연결하고 두 방향 모두 MCP로 읽고 처리 보고를 보냈다. 양쪽 판정이 모두 `applied`, `pass`였다. 공개 릴레이나 서로 다른 기기에서는 시험하지 않았다.
+
 ## 0.1.3 (배포 전, 2026-12-19)
 
-아래 결과는 `c2747d2` 위에 0.1.3 변경을 적용한 작업 폴더에서 커밋 전에 확인했다. 푸시 이후의 CI 결과는 [GitHub Actions](https://github.com/sinsickworks/raven-mcp/actions/workflows/ci.yml)에서 확인할 수 있다.
+아래 결과는 `c2747d2` 위에 0.1.3 변경을 적용한 작업 폴더에서 커밋 전에 확인했다. 푸시 이후의 CI 결과는 [GitHub Actions](https://github.com/sinsickworks/crowstamp/actions/workflows/ci.yml)에서 확인할 수 있다.
 
 **바꾼 것:** 새 링크에서 양쪽이 채널이 열리고 처리기가 붙은 뒤 `hello`를 한 번 보내고, 상대 `hello`가 그 연결로 오기 전에는 다른 것을 보내지 않는다. 동작은 [TECHNICAL.ko.md](TECHNICAL.ko.md)의 "링크 준비", 바뀐 점은 [CHANGELOG.md](CHANGELOG.md)에 있다.
 
@@ -241,17 +256,17 @@ Windows에서 수신 처리기 등록을 2.5초 늦추고 `raven accept --wait 1
 
 ### CI 기록
 
-`.github/workflows/ci.yml`은 0.1.1 때 처음 돌았다. 아래 표의 마지막 네 줄이 0.1.2의 커밋이다. 표에 없는 커밋의 결과는 저장소의 [Actions 화면](https://github.com/sinsickworks/raven-mcp/actions)에서 본다.
+`.github/workflows/ci.yml`은 0.1.1 때 처음 돌았다. 아래 표의 마지막 네 줄이 0.1.2의 커밋이다. 표에 없는 커밋의 결과는 저장소의 [Actions 화면](https://github.com/sinsickworks/crowstamp/actions)에서 본다.
 
 | 실행 | 커밋 | Ubuntu · Windows(Node 22, 24) | macOS arm64(`macos-latest`) | macOS Intel(`macos-15-intel`) |
 | --- | --- | --- | --- | --- |
-| [49939448434](https://github.com/sinsickworks/raven-mcp/actions/runs/49939448434) (push, 두 번 시도) | `b20fa7d` | 4개 작업 모두 성공 | 2개 작업 모두 취소 | 없음 |
-| [50031767694](https://github.com/sinsickworks/raven-mcp/actions/runs/50031767694) (push) | `d089dc9` | 4개 작업 모두 성공 | 2개 작업 모두 취소 | 없음 |
-| [50023169616](https://github.com/sinsickworks/raven-mcp/actions/runs/50023169616) (pull request) | `526d2a5` | 작업이 만들어지지 않음 | 작업이 만들어지지 않음 | 없음 |
-| [50109008939](https://github.com/sinsickworks/raven-mcp/actions/runs/50109008939) (push) | `9bb90b4` (0.1.2의 첫 커밋) | 4개 작업 모두 성공, 패키지 확인 포함 | 2개 작업 모두 취소 | 2개 작업 모두 종단 간 테스트에서 실패 |
-| [50112173900](https://github.com/sinsickworks/raven-mcp/actions/runs/50112173900) (push, 두 번 시도) | `a6b55de` (제어 소켓 경로를 고친 커밋) | 4개 작업 모두 성공, 패키지 확인 포함 | 두 번 모두 2개 작업 취소 | 첫 시도: 2개 작업 모두 취소. 두 번째 시도: Node 24 성공, Node 22는 단위 테스트에서 실패 |
-| [50120033781](https://github.com/sinsickworks/raven-mcp/actions/runs/50120033781) (push) | `485f138` (릴레이 단위 테스트를 고친 커밋) | 4개 작업 모두 성공, 패키지 확인 포함 | 2개 작업 모두 취소 | 2개 작업 모두 성공: [Node 22](https://github.com/sinsickworks/raven-mcp/actions/runs/50120033781/job/154539447684), [Node 24](https://github.com/sinsickworks/raven-mcp/actions/runs/50120033781/job/154539447630) |
-| [50121281174](https://github.com/sinsickworks/raven-mcp/actions/runs/50121281174) (push) | `3aeacd7` (태그 `v0.1.2`. 앞 커밋에서 문서만 바뀌었다) | 4개 작업 모두 성공 | 2개 작업 모두 취소 | 2개 작업 모두 성공 |
+| [49939448434](https://github.com/sinsickworks/crowstamp/actions/runs/49939448434) (push, 두 번 시도) | `b20fa7d` | 4개 작업 모두 성공 | 2개 작업 모두 취소 | 없음 |
+| [50031767694](https://github.com/sinsickworks/crowstamp/actions/runs/50031767694) (push) | `d089dc9` | 4개 작업 모두 성공 | 2개 작업 모두 취소 | 없음 |
+| [50023169616](https://github.com/sinsickworks/crowstamp/actions/runs/50023169616) (pull request) | `526d2a5` | 작업이 만들어지지 않음 | 작업이 만들어지지 않음 | 없음 |
+| [50109008939](https://github.com/sinsickworks/crowstamp/actions/runs/50109008939) (push) | `9bb90b4` (0.1.2의 첫 커밋) | 4개 작업 모두 성공, 패키지 확인 포함 | 2개 작업 모두 취소 | 2개 작업 모두 종단 간 테스트에서 실패 |
+| [50112173900](https://github.com/sinsickworks/crowstamp/actions/runs/50112173900) (push, 두 번 시도) | `a6b55de` (제어 소켓 경로를 고친 커밋) | 4개 작업 모두 성공, 패키지 확인 포함 | 두 번 모두 2개 작업 취소 | 첫 시도: 2개 작업 모두 취소. 두 번째 시도: Node 24 성공, Node 22는 단위 테스트에서 실패 |
+| [50120033781](https://github.com/sinsickworks/crowstamp/actions/runs/50120033781) (push) | `485f138` (릴레이 단위 테스트를 고친 커밋) | 4개 작업 모두 성공, 패키지 확인 포함 | 2개 작업 모두 취소 | 2개 작업 모두 성공: [Node 22](https://github.com/sinsickworks/crowstamp/actions/runs/50120033781/job/154539447684), [Node 24](https://github.com/sinsickworks/crowstamp/actions/runs/50120033781/job/154539447630) |
+| [50121281174](https://github.com/sinsickworks/crowstamp/actions/runs/50121281174) (push) | `3aeacd7` (태그 `v0.1.2`. 앞 커밋에서 문서만 바뀌었다) | 4개 작업 모두 성공 | 2개 작업 모두 취소 | 2개 작업 모두 성공 |
 
 - **arm64 macOS 작업:** 이 표의 push 실행 모두에서 한 단계도 돌지 못하고 취소됐다. GitHub가 러너를 배정하지 못했다. 테스트가 실패한 것이 아니라 돌지 못한 것이다. 이 표의 어떤 실행에서도 arm64 macOS에서는 테스트가 돌지 않았다.
 - **Intel macOS 작업:**
@@ -269,7 +284,7 @@ Windows에서 수신 처리기 등록을 2.5초 늦추고 `raven accept --wait 1
 ### 링크 프레임 순서 (알려진 문제, 고치지 않음)
 
 - **증상:** 단위 테스트 "a message the data channel queues counts as sent, and every one arrives in order"(`test/unit/link.test.js`)가 가끔 실패한다. 약 60KB 프레임 60개를 한꺼번에 보내면, 받는 쪽에서 순서가 바뀌어 나오는 실행이 있다.
-- **CI에서:** 커밋 `30346a2`의 Ubuntu · Node.js 22.23.5 [작업](https://github.com/sinsickworks/raven-mcp/actions/runs/50125246219/job/154557738401)이 이 테스트에서 실패했다. 60개가 모두 도착했고, 19가 18보다 먼저, 23과 24가 22보다 먼저 나왔다. `30346a2`는 태그 `v0.1.2`(`3aeacd7`)에서 문서와 워크플로 주석만 바뀐 커밋이다. 소스와 테스트는 배포된 0.1.2와 같다.
+- **CI에서:** 커밋 `30346a2`의 Ubuntu · Node.js 22.23.5 [작업](https://github.com/sinsickworks/crowstamp/actions/runs/50125246219/job/154557738401)이 이 테스트에서 실패했다. 60개가 모두 도착했고, 19가 18보다 먼저, 23과 24가 22보다 먼저 나왔다. `30346a2`는 태그 `v0.1.2`(`3aeacd7`)에서 문서와 워크플로 주석만 바뀐 커밋이다. 소스와 테스트는 배포된 0.1.2와 같다.
 - **로컬 재현:** 2026-12-18, WSL2 Ubuntu, Node.js 22.21.1, 별도 폴더에 `npm ci`로 설치한 같은 소스로 했다. `node --test test/unit/link.test.js`를 프로세스를 새로 띄워 50번 차례로 돌렸고, 45번 통과하고 5번 실패했다. 실패한 실행에서는 순서가 바뀌어 있었다(예: 7이 6보다 먼저).
 - **조건:** 합성 데이터다. 기계 한 대에서 `Link` 두 개를 직접 이었고, 노드 전체나 릴레이를 거치지 않았다. 한 번에 약 3.6MB를 보낸다.
 - **모르는 것:** 원인을 밝히지 못했다. 프레임이 없어진 사례는 보지 못했지만, 없어지지 않는다는 증거도 없다. 메시지가 훨씬 적고 작은 보통의 사용에서 일어나는지는 확인하지 않았다.

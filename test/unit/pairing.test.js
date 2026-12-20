@@ -8,7 +8,7 @@ import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { decodeCode, encodeCode, replyMac } from '../../src/codes.js';
 import { createIdentity, publicOf, randomId } from '../../src/identity.js';
-import { RavenNode } from '../../src/node.js';
+import { CrowstampNode } from '../../src/node.js';
 import { Store } from '../../src/store.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..', 'test-results');
@@ -28,7 +28,7 @@ before(async () => {
   const store = new Store(path.join(dir, 'busan'));
   busan = store.init({ label: 'busan' });
   store.savePeers([{ ...S, pairedAt: new Date().toISOString() }]);
-  node = await new RavenNode(store.home, { faults: new Set() }).start();
+  node = await new CrowstampNode(store.home, { faults: new Set() }).start();
 });
 
 after(async () => {
@@ -72,7 +72,7 @@ test('a reply to an invite this node no longer has says why and what to do', asy
   payload.mac = replyMac(randomId(32), payload);
   await assert.rejects(node.accept(encodeCode(seoul, payload)), error => {
     assert.match(error.message, /already used, it expired, or this node was restarted after making it/);
-    assert.match(error.message, /Run "raven invite" again/);
+    assert.match(error.message, /Run "crowstamp invite" again/);
     return true;
   });
 });
@@ -85,7 +85,7 @@ test('a different node cannot take the label of a forgotten peer whose changes a
   const fresh = createIdentity('busan');
   // busan#1 came from the old busan, which this node has since forgotten: peers.json is empty.
   store.appendChange({ id: 'busan#1', dir: 'in', peer: old.id, seq: 1, kind: 'task', text: 'Synthetic task from the old busan.', refs: [], at: Date.now(), received: Date.now() });
-  const keeper = await new RavenNode(store.home, { faults: new Set() }).start();
+  const keeper = await new CrowstampNode(store.home, { faults: new Set() }).start();
   try {
     const refused = error => {
       assert.match(error.message, /keeps changes from a different node that was also called "busan" and was forgotten/);
