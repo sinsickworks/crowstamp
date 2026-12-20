@@ -3,7 +3,7 @@ if(location.hash==='#fixture') document.querySelector('#lang').hash=location.has
 const t = (en,kr) => ko ? kr : en
 const notes = [
   t('The server rejected the request. The agent has read the task.', '서버가 요청을 거부했습니다. 에이전트가 과제를 읽은 상태입니다.'),
-  t('The header reached the server. Raven is still waiting for the agent to report an outcome.', '서버에 헤더가 도착했습니다. Raven은 에이전트의 처리 보고를 기다립니다.'),
+  t('The header reached the server. Crowstamp is still waiting for the agent to report an outcome.', '서버에 헤더가 도착했습니다. Crowstamp은 에이전트의 처리 보고를 기다립니다.'),
   t('The agent reported the work. The HTTP result comes from the preceding check.', '에이전트가 처리를 보고했습니다. HTTP 응답은 바로 앞 단계에서 확인한 결과입니다.')
 ]
 const get = id => document.getElementById(id)

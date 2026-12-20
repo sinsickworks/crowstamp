@@ -1,5 +1,5 @@
 // Windows + WSL2, on one PC. Put a copy of this file at the root of
-// each Raven MCP checkout after npm ci. Both must be copies you trust.
+// each Crowstamp MCP checkout after npm ci. Both must be copies you trust.
 // node cross-demo.mjs --distro Ubuntu --dir /path/to/linux/checkout --node /absolute/path/to/node
 // Only run the Windows entry point. It starts a local WSL worker over
 // private pipes. The two nodes exchange their tasks and receipts by WebRTC.
@@ -170,7 +170,7 @@ async function run(cluster) {
     await closed
   }
 }
-const cluster = new Cluster(mkdtempSync(join(tmpdir(), 'raven-cross-')))
+const cluster = new Cluster(mkdtempSync(join(tmpdir(), 'crowstamp-cross-')))
 try {
   await (values.receiver ? receive(cluster) : run(cluster))
 } catch (error) {

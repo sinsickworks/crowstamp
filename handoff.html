@@ -3,31 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The WebRTC link was open. Which agent missed the task? | Raven MCP</title>
+<title>The WebRTC link was open. Which agent missed the task? | Crowstamp MCP</title>
 <meta name="description" content="When should a pending task become a failure? Try removing one checkpoint from a recorded handoff between two MCP clients.">
-<link rel="canonical" href="https://sinsickworks.github.io/raven-mcp/handoff.html">
-<link rel="alternate" hreflang="ko" href="https://sinsickworks.github.io/raven-mcp/handoff.ko.html">
-<link rel="alternate" hreflang="en" href="https://sinsickworks.github.io/raven-mcp/handoff.html">
+<link rel="canonical" href="https://sinsickworks.github.io/crowstamp/handoff.html">
+<link rel="alternate" hreflang="ko" href="https://sinsickworks.github.io/crowstamp/handoff.ko.html">
+<link rel="alternate" hreflang="en" href="https://sinsickworks.github.io/crowstamp/handoff.html">
 <meta property="og:title" content="The WebRTC link was open. Which agent missed the task?">
 <meta property="og:type" content="article">
-<meta property="og:url" content="https://sinsickworks.github.io/raven-mcp/handoff.html">
+<meta property="og:url" content="https://sinsickworks.github.io/crowstamp/handoff.html">
 <meta property="og:description" content="When should a pending task become a failure? Try removing one checkpoint from a recorded handoff between two MCP clients.">
-<meta property="og:image" content="https://sinsickworks.github.io/raven-mcp/card.png">
+<meta property="og:image" content="https://sinsickworks.github.io/crowstamp/card.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="./raven.svg" type="image/svg+xml">
+<link rel="icon" href="./crowstamp.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./note.css">
 </head>
 <body><div class="page">
-<header><a href="./?lang=en" class="brand"><img src="./raven.svg" width="49" height="38" alt="">Raven<span>MCP</span></a>
-<nav><a id="lang" lang="ko" href="./handoff.ko.html">한국어</a><a class="gh" href="https://github.com/sinsickworks/raven-mcp">GitHub ↗</a></nav></header>
+<header><a href="./?lang=en" class="brand"><img src="./crowstamp.svg" width="49" height="38" alt="">Crowstamp<span>MCP</span></a>
+<nav><a id="lang" lang="ko" href="./handoff.ko.html">한국어</a><a class="gh" href="https://github.com/sinsickworks/crowstamp">GitHub ↗</a></nav></header>
 <main><article>
 <div class="eyebrow"><b></b> FIELD NOTE &nbsp; / &nbsp; 01</div>
 <h1>The WebRTC link was open. Which agent missed the task?</h1>
 <div class="by">SINSICK WORKS &nbsp; / &nbsp; <a href="./?lang=en">Open the replay ↗</a></div>
 <p>&quot;Also send the header <code>X-Api-Version: 2</code> from the client.&quot;</p>
 <p>The receiving node stored this request. Its agent later reported finishing work, yet the request was still unread. When two agents coordinate, which event should turn a pending request into a failure?</p>
-<p>We put that question into a <a href="https://github.com/sinsickworks/raven-mcp/blob/a0b5f08cccddce2c076855aa43c87d459a989f97/scripts/demo.js">Raven MCP demo</a>. Two scripted MCP clients communicate through paired nodes. We deliberately break the handoff in two different ways.</p>
+<p>We put that question into a <a href="https://github.com/sinsickworks/crowstamp/blob/a0b5f08cccddce2c076855aa43c87d459a989f97/scripts/demo.js">Crowstamp MCP demo</a>. Two scripted MCP clients communicate through paired nodes. We deliberately break the handoff in two different ways.</p>
 <h2>The connection stays up</h2>
 <p>In the first case the receiving agent restarts and skips its inbox. Here is what the sender observes for <code>seoul#2</code>. Times are offsets in a single local recording.</p>
 <table>
@@ -68,18 +68,18 @@
 <p>The fix in this case is to check <code>inbox</code> when each session starts. Session 3 picks up the original request. The sender never has to create another one.</p>
 <p><a href="./?lang=en&case=unread&step=3">Replay the missed checkpoint</a></p>
 <h2>A receipt goes missing</h2>
-<p>For the second case we make the demo drop the receiver’s receipts. The sender sees no acknowledgment for <code>seoul#3</code>. It can&#39;t tell whether the message got through. Raven keeps this request pending.</p>
+<p>For the second case we make the demo drop the receiver’s receipts. The sender sees no acknowledgment for <code>seoul#3</code>. It can&#39;t tell whether the message got through. Crowstamp keeps this request pending.</p>
 <p>On reconnect, the sender retries with the same message ID. The receiver recognizes the duplicate, so the agent sees one item. In the recorded run, two sends resulted in one duplicate, one read and one apply receipt.</p>
 <p><a href="./?lang=en&case=retry&step=3">Inspect the duplicate</a></p>
 <p>The two traces suggest different next steps. For a request known to be sitting in the inbox, check how a new session starts. For a request whose arrival is unknown, keep its ID stable across retries and deduplicate at the receiver.</p>
 <h2>Reproduce the decision</h2>
 <p>With Node.js 22+, Git and npm, run the local demo.</p>
-<pre><code class="language-sh">git clone https://github.com/sinsickworks/raven-mcp.git
-cd raven-mcp
+<pre><code class="language-sh">git clone https://github.com/sinsickworks/crowstamp.git
+cd crowstamp
 npm ci
 npm run demo
 </code></pre>
-<p>For a smaller experiment, save this as <code>compare.mjs</code> in the project root, then run <code>node compare.mjs</code>. It uses Raven&#39;s test fixture to exercise the judge without opening a connection.</p>
+<p>For a smaller experiment, save this as <code>compare.mjs</code> in the project root, then run <code>node compare.mjs</code>. It uses Crowstamp&#39;s test fixture to exercise the judge without opening a connection.</p>
 <aside class="example"><a download href="./compare.mjs">compare.mjs ↓</a></aside><pre><code class="language-js">import { scenario } from &#39;./test/helpers/view.js&#39;
 import { judge } from &#39;./src/judge.js&#39;
 
@@ -109,9 +109,9 @@ pass applied
 <h2>What the demo can establish</h2>
 <p>The recorded run used two node processes, a local signaling relay and scripted MCP clients on one Windows PC. The WebRTC data channels were real. The names seoul and busan label processes on the same machine. We didn&#39;t measure performance across networks or test a live language model.</p>
 <p>An <code>apply</code> receipt tells us what the agent reported. To verify that the client actually sends the new header, we would still need a test that inspects the outgoing HTTP request.</p>
-<p><a href="./trace.json">Recorded events</a> · <a href="https://github.com/sinsickworks/raven-mcp/blob/a0b5f08cccddce2c076855aa43c87d459a989f97/src/judge.js">Verdict logic</a> · <a href="https://github.com/sinsickworks/raven-mcp">Source on GitHub</a></p>
-<p class="byline">Raven MCP is an open-source project by Sinsick Works. AI tools helped run the demo, prepare the trace and write this note.</p>
+<p><a href="./trace.json">Recorded events</a> · <a href="https://github.com/sinsickworks/crowstamp/blob/a0b5f08cccddce2c076855aa43c87d459a989f97/src/judge.js">Verdict logic</a> · <a href="https://github.com/sinsickworks/crowstamp">Source on GitHub</a></p>
+<p class="byline">Crowstamp MCP is an open-source project by Sinsick Works. AI tools helped run the demo, prepare the trace and write this note.</p>
 </article></main>
-<footer><a href="./?lang=en">← Back to the replay</a><a href="https://github.com/sinsickworks/raven-mcp">GitHub ↗</a></footer>
+<footer><a href="./?lang=en">← Back to the replay</a><a href="https://github.com/sinsickworks/crowstamp">GitHub ↗</a></footer>
 </div><script type="module" src="./note.js"></script></body>
 </html>

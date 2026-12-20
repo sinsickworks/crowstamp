@@ -3,31 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WebRTC 연결은 살아 있는데 에이전트가 요청을 놓쳤다 | Raven MCP</title>
+<title>WebRTC 연결은 살아 있는데 에이전트가 요청을 놓쳤다 | Crowstamp MCP</title>
 <meta name="description" content="도착한 요청을 놓친 세션과 돌아오지 않은 영수증을 비교합니다. 기록 한 줄을 꺼서 판정이 바뀌는 순간을 확인해 보세요.">
-<link rel="canonical" href="https://sinsickworks.github.io/raven-mcp/handoff.ko.html">
-<link rel="alternate" hreflang="ko" href="https://sinsickworks.github.io/raven-mcp/handoff.ko.html">
-<link rel="alternate" hreflang="en" href="https://sinsickworks.github.io/raven-mcp/handoff.html">
+<link rel="canonical" href="https://sinsickworks.github.io/crowstamp/handoff.ko.html">
+<link rel="alternate" hreflang="ko" href="https://sinsickworks.github.io/crowstamp/handoff.ko.html">
+<link rel="alternate" hreflang="en" href="https://sinsickworks.github.io/crowstamp/handoff.html">
 <meta property="og:title" content="WebRTC 연결은 살아 있는데 에이전트가 요청을 놓쳤다">
 <meta property="og:type" content="article">
-<meta property="og:url" content="https://sinsickworks.github.io/raven-mcp/handoff.ko.html">
+<meta property="og:url" content="https://sinsickworks.github.io/crowstamp/handoff.ko.html">
 <meta property="og:description" content="도착한 요청을 놓친 세션과 돌아오지 않은 영수증을 비교합니다. 기록 한 줄을 꺼서 판정이 바뀌는 순간을 확인해 보세요.">
-<meta property="og:image" content="https://sinsickworks.github.io/raven-mcp/card-ko.png">
+<meta property="og:image" content="https://sinsickworks.github.io/crowstamp/card-ko.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="./raven.svg" type="image/svg+xml">
+<link rel="icon" href="./crowstamp.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./note.css">
 </head>
 <body><div class="page">
-<header><a href="./?lang=ko" class="brand"><img src="./raven.svg" width="49" height="38" alt="">Raven<span>MCP</span></a>
-<nav><a id="lang" lang="en" href="./handoff.html">English</a><a class="gh" href="https://github.com/sinsickworks/raven-mcp">GitHub ↗</a></nav></header>
+<header><a href="./?lang=ko" class="brand"><img src="./crowstamp.svg" width="49" height="38" alt="">Crowstamp<span>MCP</span></a>
+<nav><a id="lang" lang="en" href="./handoff.html">English</a><a class="gh" href="https://github.com/sinsickworks/crowstamp">GitHub ↗</a></nav></header>
 <main><article>
 <div class="eyebrow"><b></b> 실험 기록 &nbsp; / &nbsp; 01</div>
 <h1>WebRTC 연결은 살아 있는데 에이전트가 요청을 놓쳤다</h1>
 <div class="by">SINSICK WORKS &nbsp; / &nbsp; <a href="./?lang=ko">실행 기록 재생 ↗</a></div>
 <p>“클라이언트에서 <code>X-Api-Version: 2</code> 헤더도 보내주세요.”</p>
 <p>요청을 받은 쪽은 작업을 마쳤다고 알렸습니다. 연결은 계속 열려 있었고 요청은 수신 노드에 저장됐습니다. 그런데 정작 그 세션에서 받은편지함을 연 기록이 없습니다.</p>
-<p>신식수공업에서 만든 오픈소스 <a href="https://github.com/sinsickworks/raven-mcp">Raven MCP</a>의 재현 시나리오입니다. 두 에이전트가 작업을 주고받을 때 어디까지 진행됐다고 말할 수 있는지 확인하려고, 한 번은 받은편지함 확인을 건너뛰고 한 번은 도착 영수증을 누락시켰습니다.</p>
+<p>신식수공업에서 만든 오픈소스 <a href="https://github.com/sinsickworks/crowstamp">Crowstamp MCP</a>의 재현 시나리오입니다. 두 에이전트가 작업을 주고받을 때 어디까지 진행됐다고 말할 수 있는지 확인하려고, 한 번은 받은편지함 확인을 건너뛰고 한 번은 도착 영수증을 누락시켰습니다.</p>
 <h2>언제 실패라고 부를 수 있을까</h2>
 <p>첫 실험에서는 <code>seoul</code>이 보낸 두 번째 요청을 <code>busan</code>의 새 세션이 놓쳤습니다. 송신 측에서 본 기록을 순서대로 줄이면 이렇습니다.</p>
 <table>
@@ -77,8 +77,8 @@
 <p>두 실험은 왜 복구 방법을 다르게 골라야 하는지 보여줍니다. 도착한 요청을 세션이 놓쳤다면 수신 측에서 받은편지함을 다시 열어야 합니다. 도착 자체가 확인되지 않았다면 동일한 ID로 재시도하고 수신 측에서 중복을 걸러야 합니다.</p>
 <h2>직접 재현하기</h2>
 <p>Node.js 22 이상과 Git, npm이 필요합니다. 아래 명령으로 로컬 데모를 실행할 수 있습니다.</p>
-<pre><code class="language-sh">git clone https://github.com/sinsickworks/raven-mcp.git
-cd raven-mcp
+<pre><code class="language-sh">git clone https://github.com/sinsickworks/crowstamp.git
+cd crowstamp
 npm ci
 npm run demo
 </code></pre>
@@ -112,9 +112,9 @@ pass applied
 <h2>이 기록으로 확인할 수 있는 범위</h2>
 <p>실험에는 Windows PC 한 대에서 실행한 노드 프로세스 두 개와 로컬 릴레이, 스크립트로 동작하는 MCP 클라이언트를 썼습니다. WebRTC 데이터 채널은 실제로 열었습니다. 서울과 부산은 노드에 붙인 이름입니다. 외부망 사이의 전송이나 실제 언어 모델의 판단은 이 실험에 포함되지 않습니다.</p>
 <p><code>apply</code>는 에이전트가 처리했다고 보고한 기록입니다. 처음 요청대로 헤더가 실제로 나가는지 보려면 HTTP 요청을 확인하는 테스트가 하나 더 필요합니다. 여러분의 에이전트는 작업 완료를 알리기 전에 무엇을 확인하나요?</p>
-<p><a href="./trace.json">실행 기록</a> · <a href="https://github.com/sinsickworks/raven-mcp/blob/a0b5f08cccddce2c076855aa43c87d459a989f97/src/judge.js">판정 코드</a> · <a href="https://github.com/sinsickworks/raven-mcp">저장소</a></p>
+<p><a href="./trace.json">실행 기록</a> · <a href="https://github.com/sinsickworks/crowstamp/blob/a0b5f08cccddce2c076855aa43c87d459a989f97/src/judge.js">판정 코드</a> · <a href="https://github.com/sinsickworks/crowstamp">저장소</a></p>
 <p class="byline">신식수공업에서 공개한 프로젝트입니다. 데모 실행, 기록 정리 및 글 작성에 AI 도구를 사용했습니다.</p>
 </article></main>
-<footer><a href="./?lang=ko">← 두 사례 재생하기</a><a href="https://github.com/sinsickworks/raven-mcp">GitHub ↗</a></footer>
+<footer><a href="./?lang=ko">← 두 사례 재생하기</a><a href="https://github.com/sinsickworks/crowstamp">GitHub ↗</a></footer>
 </div><script type="module" src="./note.js"></script></body>
 </html>

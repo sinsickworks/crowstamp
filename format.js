@@ -95,7 +95,7 @@ const summary = (status, counts, g) => `${status.toUpperCase()} ${g.dot} ${count
 
 export function formatReport(report, { ascii = false, detail = false } = {}) {
   const g = ascii ? ASCII : UNICODE;
-  const lines = [`raven ${g.dot} sent by ${report.node}`];
+  const lines = [`crowstamp ${g.dot} sent by ${report.node}`];
   for (const d of report.deliveries) lines.push(formatDelivery(d, report.node, { ascii, detail }));
   if (!report.deliveries.length) lines.push('nothing sent yet');
   lines.push(summary(report.status, report.counts, g));

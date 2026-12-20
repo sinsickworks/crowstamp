@@ -14,12 +14,12 @@ const messages = {
   watch:'Watch both cases in 23 seconds',
   recap:'The first request reaches Busan, but session 2 skips its inbox and calls checkpoint. Session 3 reads the request and reports handling it. In the second case, a missing receipt prompts a retry on reconnect. The receiving node discards the duplicate. The agent reads one item.',
   star:'Star on GitHub', kicker:'AGENT MESSAGE REPLAY',
-  lead:'Raven tracks handoffs between AI agents using MCP and WebRTC. Step through a real demo run to see where a request stopped.',
+  lead:'Crowstamp tracks handoffs between AI agents using MCP and WebRTC. Step through a real demo run to see where a request stopped.',
   inbox:'Missed inbox',lost:'Lost receipt', reset:'Start over', receipt:'DELIVERY RECEIPT', finding:'FINDING', inspect:'Inspect the MCP and CLI output',
-  calc:'This page runs Raven’s JavaScript judge and CLI formatter on the selected part of the trace. Message bodies and node IDs are omitted.',
+  calc:'This page runs Crowstamp’s JavaScript judge and CLI formatter on the selected part of the trace. Message bodies and node IDs are omitted.',
   trace:'View the trace',judge:'Read the judge',try:'Run it locally',
   scope:'The recording used two node processes, scripted MCP clients and a local relay on one Windows PC. The browser replays events. The local demo opens a real WebRTC data channel.',
-  limit:'An apply receipt means the agent reported handling the task. Raven doesn’t inspect the code it wrote.',
+  limit:'An apply receipt means the agent reported handling the task. Crowstamp doesn’t inspect the code it wrote.',
   copy:'Copy', copied:'Copied',github:'Explore the project on GitHub', previous:'Previous event', step:'STEP',link:'LINK',linkUp:'OPEN',linkDown:'DOWN',
   sent:'Sent',arrived:'Arrived',read:'Read',applied:'Applied', times:'attempts', noAck:'unconfirmed', logged:'recorded', again:'Try the other case',
   title:['Delivered.','Still unread.','Sent twice.','Read once.'],
@@ -49,12 +49,12 @@ const messages = {
   watch:'23초 영상으로 두 사례 보기',
   recap:'첫 번째 요청은 부산 노드에 도착했지만 세션 2가 받은편지함을 열지 않고 checkpoint를 호출합니다. 세션 3에서 요청을 읽고 처리를 보고합니다. 두 번째 사례에서는 영수증이 오지 않아 재연결 후 같은 메시지를 다시 보냅니다. 부산 노드가 중복을 걸러 에이전트는 한 건만 읽습니다.',
   star:'GitHub 스타',kicker:'에이전트 메시지 재생',
-  lead:'Raven은 MCP와 WebRTC로 에이전트끼리 주고받는 요청을 추적합니다. 실제 데모 기록에서 요청이 어디서 멈췄는지 확인해 보세요.',
+  lead:'Crowstamp은 MCP와 WebRTC로 에이전트끼리 주고받는 요청을 추적합니다. 실제 데모 기록에서 요청이 어디서 멈췄는지 확인해 보세요.',
   inbox:'놓친 요청',lost:'사라진 영수증',reset:'처음부터',receipt:'전달 영수증',finding:'판정 근거',inspect:'MCP와 CLI 출력 보기',
-  calc:'선택한 단계까지의 기록을 Raven의 판정 함수와 CLI 출력 함수에 넣어 계산합니다. 메시지 본문과 실제 노드 ID는 제외했습니다.',
+  calc:'선택한 단계까지의 기록을 Crowstamp의 판정 함수와 CLI 출력 함수에 넣어 계산합니다. 메시지 본문과 실제 노드 ID는 제외했습니다.',
   trace:'실행 기록 보기',judge:'판정 코드 보기',try:'직접 실행하기',
   scope:'Windows PC 한 대에서 노드 프로세스 두 개와 스크립트로 동작하는 MCP 클라이언트, 로컬 릴레이로 실험했습니다. 이 화면은 기록을 재생합니다. 로컬 데모는 실제 WebRTC 데이터 채널을 엽니다.',
-  limit:'apply는 에이전트가 반영했다고 보고한 기록입니다. Raven은 실제 코드 변경까지 확인하지 않습니다.',
+  limit:'apply는 에이전트가 반영했다고 보고한 기록입니다. Crowstamp은 실제 코드 변경까지 확인하지 않습니다.',
   copy:'복사',copied:'복사 완료',github:'GitHub에서 프로젝트 보기',previous:'이전 단계',step:'단계',link:'연결',linkUp:'열림',linkDown:'닫힘',
   sent:'송신',arrived:'도착',read:'읽음',applied:'반영 보고',times:'회',noAck:'미확인',logged:'기록됨',again:'다른 사례 보기',
   title:['도착했는데','왜 안 읽었지?','두 번 보내고','한 번 읽었다.'],
@@ -90,10 +90,10 @@ function localize(){
  }
  if($('#clip').lang!==lang){
   $('#clip').lang=lang;
-  $('#clip').src='./raven-'+lang+'.mp4';
+  $('#clip').src='./crowstamp-'+lang+'.mp4';
   $('#clip').setAttribute('aria-label',t.watch);
  }
- document.title=lang==='ko'?'Raven MCP — 메시지는 도착했는데 왜 안 읽었지?':'Raven MCP — The message arrived. Did the agent read it?';
+ document.title=lang==='ko'?'Crowstamp MCP — 메시지는 도착했는데 왜 안 읽었지?':'Crowstamp MCP — The message arrived. Did the agent read it?';
  document.querySelectorAll('[data-i]').forEach(el=>el.textContent=t[el.dataset.i]);
  document.querySelectorAll('[data-case]').forEach(el=>el.setAttribute('aria-pressed',String(+el.dataset.case===mode)));
  $('#headline').replaceChildren(t.title[mode*2],document.createElement('br'),Object.assign(document.createElement('span'),{textContent:t.title[mode*2+1]}));
@@ -115,7 +115,7 @@ function delivery(upto,id){
    links:new Map([['busan',{gen:link.link,state:link.kind==='link-open'?'open':'down'}]]),
    changes:new Map(changes.filter(c=>evidence.some(event=>event.kind==='queued'&&event.change===c.id)).map(c=>[c.id,c])), evidence};
  $('#mcp').textContent=formatWhy(whyNotApplied(view,{peer:'busan'}));
- $('#command').textContent='CLI  /  raven delivery --id '+id+' --detail';
+ $('#command').textContent='CLI  /  crowstamp delivery --id '+id+' --detail';
  return judge(view,{id}).deliveries[0];
 }
 function render(animate=true){

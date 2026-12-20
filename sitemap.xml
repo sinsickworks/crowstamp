@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://sinsickworks.github.io/raven-mcp/</loc></url>
-  <url><loc>https://sinsickworks.github.io/raven-mcp/handoff.ko.html</loc></url>
-  <url><loc>https://sinsickworks.github.io/raven-mcp/handoff.html</loc></url>
-  <url><loc>https://sinsickworks.github.io/raven-mcp/codex.ko.html</loc></url>
-  <url><loc>https://sinsickworks.github.io/raven-mcp/codex.html</loc></url>
-  <url><loc>https://sinsickworks.github.io/raven-mcp/wsl.ko.html</loc></url>
-  <url><loc>https://sinsickworks.github.io/raven-mcp/wsl.html</loc></url>
-  <url><loc>https://sinsickworks.github.io/raven-mcp/recovery.ko.html</loc></url>
-  <url><loc>https://sinsickworks.github.io/raven-mcp/recovery.html</loc></url>
+  <url><loc>https://sinsickworks.github.io/crowstamp/</loc></url>
+  <url><loc>https://sinsickworks.github.io/crowstamp/handoff.ko.html</loc></url>
+  <url><loc>https://sinsickworks.github.io/crowstamp/handoff.html</loc></url>
+  <url><loc>https://sinsickworks.github.io/crowstamp/codex.ko.html</loc></url>
+  <url><loc>https://sinsickworks.github.io/crowstamp/codex.html</loc></url>
+  <url><loc>https://sinsickworks.github.io/crowstamp/wsl.ko.html</loc></url>
+  <url><loc>https://sinsickworks.github.io/crowstamp/wsl.html</loc></url>
+  <url><loc>https://sinsickworks.github.io/crowstamp/recovery.ko.html</loc></url>
+  <url><loc>https://sinsickworks.github.io/crowstamp/recovery.html</loc></url>
 </urlset>

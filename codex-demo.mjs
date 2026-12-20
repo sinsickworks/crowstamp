@@ -1,5 +1,5 @@
-// Local Raven MCP test using the Codex app-server protocol. MIT, Sinsick Works.
-// Save in a Raven checkout (a0b5f08), then npm ci && node codex-demo.mjs.
+// Local Crowstamp MCP test using the Codex app-server protocol. MIT, Sinsick Works.
+// Save in a Crowstamp checkout (a0b5f08), then npm ci && node codex-demo.mjs.
 // Tested with Codex CLI 0.178.0, Node 24.22.2 and Windows. No prompt or model turn.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -10,7 +10,7 @@ import { join, dirname } from 'node:path';
 import { createInterface } from 'node:readline';
 import { Cluster, BIN, waitFor } from './scripts/cluster.js';
 
-const dir = mkdtempSync(join(tmpdir(), 'raven-codex-'));
+const dir = mkdtempSync(join(tmpdir(), 'crowstamp-codex-'));
 const cluster = new Cluster(dir);
 
 // The synthetic service only accepts the requested header. No real API keys.
@@ -25,6 +25,7 @@ let clientCount = 0;
 let base;
 
 function executable() {
+  if (process.env.CROWSTAMP_CODEX_BIN) return process.env.CROWSTAMP_CODEX_BIN;
   if (process.env.RAVEN_CODEX_BIN) return process.env.RAVEN_CODEX_BIN;
   if (process.platform !== 'win32') return 'codex';
   // Prefer the native binary so the process that owns the stdio pipes exits with its client.
@@ -51,7 +52,7 @@ async function withClient(peer, run) {
     'supports_websockets = false',
     '[analytics]', 'enabled = false',
     '[feedback]', 'enabled = false',
-    '[mcp_servers.raven]',
+    '[mcp_servers.crowstamp]',
     'command = ' + JSON.stringify(process.execPath),
     'args = ' + JSON.stringify([BIN, 'mcp', '--home', peer.home]),
     'startup_timeout_sec = 25',
@@ -68,7 +69,7 @@ async function withClient(peer, run) {
   let seq = 0;
   const output = createInterface({ input: child.stdout });
   child.stderr.on('data', line => {
-    if (process.env.RAVEN_DEMO_DEBUG) console.error(String(line).slice(0, 320));
+    if (process.env.CROWSTAMP_DEMO_DEBUG || process.env.RAVEN_DEMO_DEBUG) console.error(String(line).slice(0, 320));
   });
   const stopped = new Promise(resolve => child.once('close', resolve));
   const fail = e => {
@@ -105,18 +106,18 @@ async function withClient(peer, run) {
   }
   try {
     await rpc('initialize', {
-      clientInfo: { name: 'raven_demo', version: '0.1.0' },
+      clientInfo: { name: 'crowstamp_demo', version: '0.1.0' },
       capabilities: { experimentalApi: true }
     });
     send({ method: 'initialized', params: {} });
     const { thread } = await rpc('thread/start', { ephemeral: true, cwd: work, sandbox: 'read-only' });
     const threadId = thread.id;
-    const info = await rpc('mcpServerStatus/list', { threadId, serverName: 'raven' });
-    const server = info.data.find(s => s.name === 'raven');
+    const info = await rpc('mcpServerStatus/list', { threadId, serverName: 'crowstamp' });
+    const server = info.data.find(s => s.name === 'crowstamp');
     assert.deepEqual(Object.keys(server?.tools ?? {}).sort(), names);
     console.log('Client', ++clientCount, peer.label, 'discovered all', names.length, 'tools');
     await run(async (tool, args = {}) => {
-      const result = await rpc('mcpServer/tool/call', { threadId, server: 'raven', tool, arguments: args });
+      const result = await rpc('mcpServer/tool/call', { threadId, server: 'crowstamp', tool, arguments: args });
       assert(!result.isError, tool + ' returned an error');
       return result.structuredContent;
     });
