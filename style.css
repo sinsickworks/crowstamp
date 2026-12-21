@@ -115,6 +115,7 @@ pre{font-size:14px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere;
 .source:hover{background:#ebeae2}
 footer{border-top:1px solid var(--edge);padding:26px 0;color:#50534c;font-size:11px}
 footer a{display:inline-flex;gap:10px}
+footer a:has([data-i="developer"]){min-height:44px;font:700 14px/1.4 var(--body);letter-spacing:.01em;color:#133a96}
 @media(max-width:1050px){
 .hero,.run{gap:4%}.page{width:92%}.receipt{width:78%;padding:28px 22px 13px}.slot{width:92%}.machine{min-height:555px}.cases{gap:17px}
 .sliptop img{width:45px}.sliptop span{font-size:18px}#stamp{font-size:24px}.receipt[data-state=pending] #stamp{font-size:17px}
