@@ -5,7 +5,7 @@
 
 [Try the interactive demo](https://sinsickworks.github.io/crowstamp/) · [Install](#install) · [Moving from Raven](#moving-from-raven)
 
-Crowstamp was previously called **Raven MCP**. Your node, paired peers and message history carry over.
+[SINSICK LABS (신식자동업)](https://labs.sinsickworks.com/opensource/) develops Crowstamp as an open-source MCP tool. It was previously called **Raven MCP**. Your node, paired peers and message history carry over.
 
 [한국어 빠른 시작](QUICKSTART.ko.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Verification record (Korean)](VERIFICATION.ko.md) · [Technical notes (Korean)](TECHNICAL.ko.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
