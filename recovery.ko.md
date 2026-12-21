@@ -45,4 +45,4 @@ node recovery.mjs
 
 SQLite 코드는 예제 애플리케이션이 담당합니다. Crowstamp 자체가 외부 서비스의 중복 변경을 막아 주지는 않습니다. 전원 장애, 동시 쓰기, Git 브랜치 갱신, 원격 병합은 검증하지 않았습니다. 외부 서비스에서 재시도할 때는 원래 결과를 되찾거나 다시 실행해도 되는지 확인할 수단이 따로 필요합니다.
 
-[MIT](LICENSE) · Sinsick Works
+[MIT](LICENSE) · [신식자동업 (SINSICK LABS)](https://labs.sinsickworks.com/opensource/)

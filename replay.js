@@ -8,6 +8,7 @@ let pos = mode === 0 ? 2 : 0;
 
 const messages = {
  en:{
+  developer:'SINSICK LABS',
   article:'Why one checkpoint changes the verdict',
   codex:'Test a handoff with the Codex app server',
   wsl:'One send from Windows, two reads in WSL',
@@ -43,6 +44,7 @@ const messages = {
   ]
  },
  ko:{
+  developer:'신식자동업',
   article:'확인 기록 한 줄이 판정을 바꾸는 이유',
   codex:'Codex 앱 서버로 요청 전달 테스트하기',
   wsl:'한 번 보낸 요청을 WSL에서 두 번 읽은 이유',

@@ -45,4 +45,4 @@ Two local Crowstamp nodes kept a WebRTC channel open on one PC. Seven Codex app-
 
 This covers a worker exit while the nodes remain up. The test does not simulate power loss, concurrent writers, a Git ref transaction or a remote merge. An external service would need its own way to recover the original result or determine that it is safe to retry.
 
-[MIT](LICENSE) · Sinsick Works
+[MIT](LICENSE) · [SINSICK LABS](https://labs.sinsickworks.com/opensource/)

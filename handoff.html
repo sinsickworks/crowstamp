@@ -24,7 +24,7 @@
 <main><article>
 <div class="eyebrow"><b></b> FIELD NOTE &nbsp; / &nbsp; 01</div>
 <h1>The WebRTC link was open. Which agent missed the task?</h1>
-<div class="by">SINSICK WORKS &nbsp; / &nbsp; <a href="./?lang=en">Open the replay ↗</a></div>
+<div class="by"><a href="https://labs.sinsickworks.com/opensource/">SINSICK LABS</a> &nbsp; / &nbsp; <a href="./?lang=en">Open the replay ↗</a></div>
 <p>&quot;Also send the header <code>X-Api-Version: 2</code> from the client.&quot;</p>
 <p>The receiving node stored this request. Its agent later reported finishing work, yet the request was still unread. When two agents coordinate, which event should turn a pending request into a failure?</p>
 <p>We put that question into a <a href="https://github.com/sinsickworks/crowstamp/blob/a0b5f08cccddce2c076855aa43c87d459a989f97/scripts/demo.js">Crowstamp MCP demo</a>. Two scripted MCP clients communicate through paired nodes. We deliberately break the handoff in two different ways.</p>
@@ -110,7 +110,7 @@ pass applied
 <p>The recorded run used two node processes, a local signaling relay and scripted MCP clients on one Windows PC. The WebRTC data channels were real. The names seoul and busan label processes on the same machine. We didn&#39;t measure performance across networks or test a live language model.</p>
 <p>An <code>apply</code> receipt tells us what the agent reported. To verify that the client actually sends the new header, we would still need a test that inspects the outgoing HTTP request.</p>
 <p><a href="./trace.json">Recorded events</a> · <a href="https://github.com/sinsickworks/crowstamp/blob/a0b5f08cccddce2c076855aa43c87d459a989f97/src/judge.js">Verdict logic</a> · <a href="https://github.com/sinsickworks/crowstamp">Source on GitHub</a></p>
-<p class="byline">Crowstamp MCP is an open-source project by Sinsick Works. AI tools helped run the demo, prepare the trace and write this note.</p>
+<p class="byline">Crowstamp MCP is an open-source project by SINSICK LABS. AI tools helped run the demo, prepare the trace and write this note.</p>
 </article></main>
 <footer><a href="./?lang=en">← Back to the replay</a><a href="https://github.com/sinsickworks/crowstamp">GitHub ↗</a></footer>
 </div><script type="module" src="./note.js"></script></body>

@@ -1,5 +1,7 @@
 # Crowstamp delivery replay
 
+[SINSICK LABS (신식자동업)](https://labs.sinsickworks.com/opensource/) develops Crowstamp and publishes these experiments.
+
 [Reproduce one completion report and two database writes](recovery.md) · [한국어](recovery.ko.md)
 
 [Compare all three stop points](https://sinsickworks.github.io/crowstamp/recovery.html#retry) · [한국어로 비교하기](https://sinsickworks.github.io/crowstamp/recovery.ko.html#retry)
