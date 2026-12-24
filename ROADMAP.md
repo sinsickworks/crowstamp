@@ -21,7 +21,7 @@ These hold for every item below.
 - Reconnection by codes (`crowstamp connect`), or automatically through an optional self-hosted relay (`crowstamp relay`).
 - Receipts for arrived, read, returned to unread, applied and skipped, replayed after a reconnect and deduplicated. Unconfirmed changes are sent again.
 - Verdicts (pass, fail, pending) with causes taken from the other node's own records.
-- Automated tests on one machine, and one recorded exchange between two LLM agent clients on one machine. See the [README](README.md#status) and [VERIFICATION.ko.md](VERIFICATION.ko.md).
+- Automated tests on one machine, one recorded exchange between two LLM agent clients on one machine, and two runs between two physical machines with Claude Code on both. See the [README](README.md#status) and [VERIFICATION.ko.md](VERIFICATION.ko.md).
 
 What 0.1.x does not do is listed in the [README](README.md#limits-of-01). The most important gap: `applied` is the receiving agent's own report, and Crowstamp does not check the work behind it.
 
@@ -50,14 +50,14 @@ Planned, not started.
 - `crowstamp doctor`: the checks listed under item 2 below, plus each peer's link state and why its last connection attempt ended, for example no hello in time.
 - Automatic recovery: a node notices a link that stays down or keeps failing and tries again by itself, with increasing waits, through the relay where there is one, and records what it did. Without a relay, reconnecting still needs a person to swap codes.
 
-### 1. Tests between two real machines
+### 1. More tests between real machines
 
-Every run so far used one machine. Next is to run Crowstamp between two physical machines and write down what happens, including what fails:
+Two runs on 2026-12-24 connected a Windows PC and a Linux machine: one on the same home network, and one from a phone hotspot to home internet with a STUN server. Each was done once, and both NATs in the second run allow direct connections. Next is to cover the harder cases and write down what happens, including what fails:
 
-- the same local network, then two different networks;
-- common NAT types, with and without a STUN server, to learn where a direct connection is impossible without TURN;
+- stricter NAT types, such as symmetric NATs and company networks, with and without a STUN server, to learn where a direct connection is impossible without TURN;
+- slow or lossy networks, and a network that changes while a link is open;
 - a relay on a real host behind TLS;
-- a real Mac, including Apple silicon: the macOS evidence so far is CI on Intel runners (Node 22 and 24, commit `485f138`), with nothing on arm64 and nothing by hand;
+- a real Mac, including Apple silicon: the macOS evidence so far is CI on Intel and arm64 runners (Node 22 and 24, commit `4a076f2`), with nothing by hand;
 - LLM agent clients on both machines, for longer than one short exchange.
 
 Results go into the verification record with dates, versions and the cases that did not work.
@@ -99,7 +99,7 @@ A node can already pair with several peers, but each change goes to exactly one 
 - A versioned wire protocol and a written compatibility policy between versions.
 - Incremental sync in place of replaying recent history each time a link opens.
 - Key rotation.
-- A decision on TURN for networks where a direct connection is impossible.
+- A decision on TURN for networks where a direct connection is impossible. One option is bu-ble, which already uses TURN for its own connections: it could hand a node short-lived TURN credentials. It would be optional, like discovery through bu-ble (item 4). With TURN, encrypted changes would pass through a server that cannot read them. Today they never pass through a server.
 - Rate limiting for the relay.
 
 ## Not planned

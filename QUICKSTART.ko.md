@@ -10,7 +10,7 @@ Crowstamp은 서로 다른 기계의 AI 에이전트가 변경을 직접 주고�
 
 - **확인한 것:** 자동 테스트입니다. 한 기계에서 노드 프로세스 두세 개를 띄워 Windows 11과 Linux(WSL2의 Ubuntu 24.04)에서 돌렸습니다. 에이전트 자리는 스크립트로 움직이는 MCP SDK 클라이언트가 맡습니다.
 - **실제 에이전트 클라이언트:** 한 번의 기록이 있습니다. 2026년 12월 18일, 0.1.1로, Windows PC 한 대에서 Codex 세션과 Claude Code가 2회 왕복(메시지 4건)했습니다. 자동 테스트와는 별개이고, 자세한 내용은 [VERIFICATION.ko.md](VERIFICATION.ko.md)에 있습니다.
-- [GitHub Actions](https://github.com/sinsickworks/crowstamp/actions/runs/50641589291)의 Ubuntu, Windows, macOS(Intel과 arm64)에서 Node 22와 24로 자동 테스트와 설치 확인을 모두 통과했습니다. 서로 다른 기기·네트워크 사이의 NAT, STUN과 공개 호스트의 릴레이는 아직 확인하지 않았습니다.
+- [GitHub Actions](https://github.com/sinsickworks/crowstamp/actions/runs/50641589291)의 Ubuntu, Windows, macOS(Intel과 arm64)에서 Node 22와 24로 자동 테스트와 설치 확인을 모두 통과했습니다. 실제 컴퓨터 두 대 사이에서는 두 번 실행했고, 그중 한 번은 휴대폰 핫스팟과 집 인터넷 사이를 STUN으로 직접 연결했습니다. 대칭형 NAT처럼 까다로운 네트워크와 공개 호스트의 릴레이는 아직 확인하지 않았습니다.
 
 바뀐 점은 [CHANGELOG.md](CHANGELOG.md)에, 앞으로 할 일은 [ROADMAP.md](ROADMAP.md)에 있습니다.
 

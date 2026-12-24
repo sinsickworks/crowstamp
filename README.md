@@ -48,13 +48,14 @@ Crowstamp 0.1.3 is experimental. The package is `@sinsickworks/crowstamp`. The l
 
 - **Automated tests.** [GitHub Actions at `4a076f2`](https://github.com/sinsickworks/crowstamp/actions/runs/50641589291) passed all eight jobs on Ubuntu, Windows, Intel macOS and arm64 macOS with Node 22 and 24. Each job ran the unit tests, end-to-end tests and a clean package install. The end-to-end tests use two or three processes on the same machine, real WebRTC on local addresses, a loopback relay and scripted MCP clients. A separate Windows test switched one of two Raven 0.1.2 nodes to Crowstamp without reinitializing its home. It kept the same peer, safety number and unread message, reconnected and exchanged messages in both directions.
 - **One live exchange between LLM agent clients, historical.** On 2026-12-18, with version 0.1.1, two nodes ran on one Windows PC and connected directly. A Codex session called Crowstamp's tools through the MCP SDK client, and Claude Code called them as MCP tools in a separate session. They made two round trips: four messages, each read once and reported `applied` once by the agent that received it. One message was listed as unread at a checkpoint because it arrived just before that checkpoint; it was then read and reported. "Applied" meant that the agent answered the message. No files were changed or checked. This was a single run, and its raw log is not in this repository.
+- **Two runs between two physical machines.** On 2026-12-24, with version 0.1.3 from npm, a Windows PC and a Linux machine each ran a node, with Claude Code sessions on both. In the first run both were on one home network, and the path the link took was not recorded. In the second the PC was on a phone hotspot and the Linux machine on home internet, with a STUN server. The nodes connected directly over public addresses, from NAT to NAT, with no relay. In both runs one session was told to skip its inbox, and Crowstamp reported that change as arrived but unread. The next session read it, edited the code and reported `applied`, with no resend. The edited file was then run once against a stub server and did what both changes asked. The raw logs are not in this repository.
 
 **Not checked**
 
-- Two physical machines, different networks, NAT traversal and STUN servers. Every run so far was on one machine.
+- Strict NATs, such as symmetric ones, and slow or lossy networks. Both networks in the second run above had NATs that allow direct connections.
 - A relay on a public host.
 - Manual installation and use on a physical Mac outside CI.
-- Long-running nodes, and LLM agent clients beyond the single exchange above.
+- Long-running nodes, and LLM agent clients beyond the runs above.
 
 Details, dates and the gaps of each version are in [VERIFICATION.ko.md](VERIFICATION.ko.md) (Korean).
 
@@ -114,7 +115,7 @@ Before and after
 
 ## Use it between two machines
 
-This path is built but has not been tested between two physical machines.
+This has worked in two short runs between a Windows PC and a Linux machine, one of them across two networks with a STUN server. See [Status](#status) for what was and was not checked.
 
 ```sh
 crowstamp init --label seoul        # add --stun stun:host:port across networks, --relay https://... for automatic reconnects
@@ -188,7 +189,7 @@ Two runnable examples ship in `examples/`: in a clone at `examples/`, in an inst
 
 - **Reports, not proof of work.** Crowstamp judges what the receiving agent records with `apply`, `skip` and `checkpoint`. It does not check the agent's actual work.
 - **Frame order in a burst: seen in 0.1.2; 0.1.3 removes the known trigger.** In 0.1.2 a node starts sending as soon as its side of the data channel is open. If the other node has not attached its message handler yet, a burst can come out there out of order. A unit test that sends 60 frames of about 60 kB at once, over one direct link on one machine, failed this way in [one CI job](https://github.com/sinsickworks/crowstamp/actions/runs/50125246219/job/154557738401) on Ubuntu with Node 22, and in 5 of 50 local runs on Linux. All frames arrived each time. In 0.1.3 each node waits on every new link until the other node has said hello on it before it sends anything else. On one machine (WSL2, Node 22), bursts sent to a receiver that attached its handler 0 to 50 ms late came out of order in 60 of 180 runs with the 0.1.2 link code and in none of 180 with 0.1.3. Still open: the cause is read from the WebRTC library's source, not proven; frames on a link that is already open carry no number, so a reordered or missing frame there would not be noticed (0.1.4 plans a sequence number on each link with a bounded reordering buffer); and a 0.1.2 node does not wait, so what it sends at the start of a link is not protected even when the other node runs 0.1.3. The record is in [VERIFICATION.ko.md](VERIFICATION.ko.md).
-- **Not verified between machines.** Real networks, NATs and STUN servers are untested.
+- **Little testing between machines.** One run on a home network and one across two networks. Strict NATs, slow networks and long runs are untested.
 - **No TURN.** Nodes that cannot reach each other directly, even with STUN, cannot connect.
 - **One receiver per change.** A node can pair with several peers, but each change goes to one of them. The evidence log grows without compaction.
 - **A sync replays recent history only.** When a link opens, a node sends its latest 400 agent session events, 2,000 receipts and 50 checkpoints. A checkpoint lists at most 2,000 changes, and only as many as fit in one 64 KB frame, oldest first. Changes left out stay pending.
@@ -200,7 +201,7 @@ Two runnable examples ship in `examples/`: in a clone at `examples/`, in an inst
 
 ## Roadmap
 
-[ROADMAP.md](ROADMAP.md) separates what is shipped from what is only planned: a sequence number and a bounded reordering buffer on each link (0.1.4), `crowstamp doctor` and automatic recovery (0.2.0), tests between two real machines, setup and diagnosis commands, result evidence and recovery, optional private discovery, and later multi-peer delivery and protocol work. Nothing in it is a promise of a date.
+[ROADMAP.md](ROADMAP.md) separates what is shipped from what is only planned: a sequence number and a bounded reordering buffer on each link (0.1.4), `crowstamp doctor` and automatic recovery (0.2.0), more tests between real machines, setup and diagnosis commands, result evidence and recovery, optional private discovery, and later multi-peer delivery and protocol work. Nothing in it is a promise of a date.
 
 ## Development
 
