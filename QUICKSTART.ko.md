@@ -6,7 +6,7 @@ Crowstamp은 서로 다른 기계의 AI 에이전트가 변경을 직접 주고�
 
 '반영'은 받는 에이전트가 스스로 한 보고입니다. Crowstamp은 파일이나 테스트 결과를 들여다보지 않으므로, 반영 기록이 작업을 실제로 했다는 독립된 증명은 아닙니다. Crowstamp이 스스로 보여 줄 수 있는 것은 어느 단계까지 기록이 있는가입니다. 도착 영수증이 아직 없는 변경, 도착했지만 읽지 않은 변경, 읽고 처리하지 않은 변경, 반영 보고가 두 번 온 변경을 가려냅니다. 영수증이 없다는 것은 영수증이 돌아오지 않았다는 뜻일 뿐, 도착하지 않았다는 증거는 아닙니다.
 
-기존 Raven MCP의 새 이름은 **Crowstamp**입니다. 저장소는 `sinsickworks/crowstamp`, 패키지는 `@sinsickworks/crowstamp`, 명령은 `crowstamp`입니다. 0.1.3 실험판은 아래 방법으로 설치합니다. [체험 페이지](https://sinsickworks.github.io/crowstamp/?lang=ko)에서 설치 없이 메시지 한 건의 기록을 볼 수 있습니다.
+기존 Raven MCP의 새 이름은 **Crowstamp**입니다. 저장소는 `sinsickworks/crowstamp`, 패키지는 `@sinsickworks/crowstamp`, 명령은 `crowstamp`입니다. 0.1.4 실험판은 아래 방법으로 설치합니다. [체험 페이지](https://sinsickworks.github.io/crowstamp/?lang=ko)에서 설치 없이 메시지 한 건의 기록을 볼 수 있습니다.
 
 - **확인한 것:** 자동 테스트입니다. 한 기계에서 노드 프로세스 두세 개를 띄워 Windows 11과 Linux(WSL2의 Ubuntu 24.04)에서 돌렸습니다. 에이전트 자리는 스크립트로 움직이는 MCP SDK 클라이언트가 맡습니다.
 - **실제 에이전트 클라이언트:** 한 번의 기록이 있습니다. 2026년 12월 18일, 0.1.1로, Windows PC 한 대에서 Codex 세션과 Claude Code가 2회 왕복(메시지 4건)했습니다. 자동 테스트와는 별개이고, 자세한 내용은 [VERIFICATION.ko.md](VERIFICATION.ko.md)에 있습니다.
@@ -77,7 +77,7 @@ npm run demo
 
 ## 3. 두 기계에서 쓰기
 
-이 경로는 만들어져 있지만, 실제 두 기계 사이에서는 아직 시험하지 않았습니다.
+실제 컴퓨터 두 대 사이에서 두 번 실행해 봤습니다. 확인한 것과 확인하지 않은 것은 [VERIFICATION.ko.md](VERIFICATION.ko.md)에 있습니다.
 
 예: 서울의 내 노트북(`seoul`)과 부산의 동료 데스크톱(`busan`).
 
@@ -90,7 +90,8 @@ crowstamp up
 
 - `crowstamp up`은 그 터미널에서 계속 돕니다. Ctrl+C나 다른 터미널의 `crowstamp stop`으로 끝냅니다. 운영체제 서비스로 등록하는 기능은 없습니다.
 - 같은 사내망이나 같은 VPN처럼 서로 직접 닿는 네트워크라면 추가 설정이 필요 없습니다.
-- 서로 다른 네트워크라면 `--stun stun:<호스트>:<포트>`로 STUN 서버를 지정합니다. 이 버전은 TURN을 지원하지 않습니다. 그래서 직접 연결이 막힌 네트워크(대칭형 NAT 등) 사이에서는 붙지 않습니다.
+- **서로 다른 네트워크(STUN):** 0.1.4부터 새 노드는 Cloudflare와 Google의 공개 STUN 서버를 기본으로 씁니다. 이 서버는 내 공인 주소를 알려 주는 일만 하고, 변경 내용은 거치지 않습니다. 끄려면 `--no-stun`, 다른 서버를 쓰려면 `--stun stun:<호스트>:<포트>`를 줍니다. 0.1.3까지는 `--stun`으로 직접 지정해야 합니다.
+- **직접 연결이 막힌 네트워크(TURN):** 0.1.4부터 `--turn bu-ble`로 켤 수 있습니다. 기본은 꺼져 있습니다. 직접 연결할 길이 없으면 암호화된 패킷이 TURN 서버를 거치고, 서버는 내용을 읽을 수 없습니다. **양쪽 노드에서 모두** 켭니다. UDP를 막은 네트워크에서는 TURN으로도 붙지 않습니다.
 - `--relay https://<릴레이>`를 주면 끊긴 뒤 자동으로 다시 붙습니다(5절).
 - 노드 폴더는 기본이 `~/.raven`입니다. `--home <폴더>`나 환경 변수 `CROWSTAMP_HOME` 또는 기존 `RAVEN_HOME`으로 바꿀 수 있습니다.
 
@@ -166,7 +167,7 @@ pass는 "상대 에이전트가 그렇게 보고했다"는 뜻입니다. 작업 
 - **릴레이가 없을 때:** `crowstamp connect busan`으로 제안 코드를 만들어 보냅니다. 상대가 `crowstamp accept`로 응답 코드를 돌려주면 그 코드를 `crowstamp accept`합니다. 그동안 보내지 못한 변경은 연결되는 즉시 나갑니다.
 - **릴레이가 있을 때:** 두 노드가 같은 릴레이를 쓰면 저절로 다시 붙습니다. 릴레이를 거치는 것은 상대의 공개 키로 봉인하고 내 키로 서명한 연결 제안뿐입니다. 릴레이는 그 내용도, 변경 내용도 볼 수 없습니다. 다만 어떤 노드 ID가 언제 접속했는지와 접속 IP는 압니다.
 - **릴레이 띄우기:** 릴레이는 직접 띄웁니다. 이 프로젝트가 운영하는 공개 릴레이는 없습니다. `crowstamp relay --port 8787`로 띄우고, 다른 기계가 쓰게 하려면 TLS 리버스 프록시 뒤에 두고 `https://` 주소를 씁니다. 평문 `http://`는 이 기계(`localhost`, `127.0.0.1`)에만 허용됩니다.
-- **설정 바꾸기:** `crowstamp config --relay <주소>`나 `crowstamp config --stun <주소>`로 바꾼 뒤 노드를 다시 시작합니다. `--no-relay`와 `--no-stun`은 설정을 지웁니다.
+- **설정 바꾸기:** `crowstamp config --relay <주소>`나 `crowstamp config --stun <주소>`로 바꾼 뒤 노드를 다시 시작합니다. `--no-relay`, `--no-stun`, `--no-turn`은 설정을 지웁니다. 버전을 올려도 이미 만든 노드의 설정은 그대로입니다. 기본 STUN 서버를 쓰려면 `crowstamp config --stun default`를 실행합니다.
 
 ## 6. 라이브러리로 쓰기
 
@@ -185,7 +186,7 @@ import { connectControl, EXIT } from '@sinsickworks/crowstamp';
 
 | 증상 | 확인할 것 |
 | --- | --- |
-| `Not connected to busan yet` | 두 노드가 모두 `crowstamp up` 상태인지, 서로 닿는 네트워크인지, 다른 네트워크라면 STUN을 설정했는지 확인합니다. Windows에서 처음 실행할 때 방화벽 허용 창이 뜨면, 다른 기계에서 들어오는 연결을 받을 수 있도록 허용해야 합니다. |
+| `Not connected to busan yet` | 두 노드가 모두 `crowstamp up` 상태인지, 서로 닿는 네트워크인지, 다른 네트워크라면 STUN이 켜져 있는지 확인합니다(`crowstamp status`). 그래도 안 되면 양쪽에서 `crowstamp config --turn bu-ble`을 실행하고, 노드를 다시 시작한 뒤 다시 연결합니다. 0.1.3까지는 응답 코드를 만든 지 약 30초가 지나 붙여 넣으면 붙지 않았습니다. 응답 코드를 만드는 쪽의 버전을 올리면 해결됩니다. Windows에서 처음 실행할 때 방화벽 허용 창이 뜨면, 다른 기계에서 들어오는 연결을 받을 수 있도록 허용해야 합니다. |
 | `link opening`, `The link to busan is opening`(0.1.3부터) | 연결은 됐고, 상대 노드가 받을 준비가 됐다고 알리기를 기다리는 중입니다. 그동안 보낸 변경은 저장되어 있다가 알림이 오면 저절로 나갑니다. 10초 안에 알림이 없으면 연결을 닫고 `link down`이 됩니다. 그 뒤에는 바로 위 줄처럼 확인합니다. |
 | `The Crowstamp node is not running` | 그 폴더의 노드를 `crowstamp up`으로 실행합니다. |
 | `This code has expired` | 초대는 30분, 재연결 제안은 10분 동안 유효합니다. 새 코드를 받습니다. |

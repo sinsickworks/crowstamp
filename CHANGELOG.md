@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.4 (2026-12-24)
+
+### Fixed
+
+- A reply code pasted more than about 30 seconds after it was made never connected, although an invite says it is valid for 30 minutes. The answer code of `crowstamp connect` had the same problem. The WebRTC library gives the answering side about 30 seconds and then closes the connection for good. Seen with the published 0.1.3 on one machine: 28 seconds worked, 35 did not.
+  - A node that answers a code carried by a person now lets the other side start the DTLS handshake. If an attempt fails before the other side got through, it starts another with the same certificate, ICE credentials and port, until the code expires. The certificate is made for that one link and kept in memory only.
+  - Only the answering node needs this version. Answers through a relay arrive at once and work as before.
+
+### Added
+
+- `--turn bu-ble` for `crowstamp init` and `crowstamp config`, and `--no-turn`. It is off by default. When two nodes cannot connect directly, their encrypted packets go through the TURN server, which cannot read them. The node asks bu-ble.com for short-lived credentials when it makes a connection, and keeps them in memory only. Without credentials it tries a direct connection and says so.
+  - Turn it on for both nodes. A reply pasted late did not connect with TURN on the answering side only, or when both nodes could use nothing but each other's TURN addresses, because the answering side's TURN address changes when an attempt starts over.
+  - TURN over UDP only: the WebRTC library in use has no TURN over TCP or TLS. A network that blocks UDP still cannot connect.
+
+### Changed
+
+- A new node uses public STUN servers of Cloudflare and Google unless `init` gets `--stun` or `--no-stun`. They see the machine's public address, never a change. Existing nodes keep their settings; `crowstamp config --stun default` turns the same servers on.
+- `crowstamp status`, the MCP `status` tool and `crowstamp up` also say whether TURN is on.
+
 ## 0.1.3 · Crowstamp
 
 ### Raven MCP is now Crowstamp
@@ -35,7 +54,7 @@
 
 ### Known limits
 
-- Frame order on a link that is already open is not checked: frames carry no number on the link. This is planned for 0.1.4 (see [ROADMAP.md](ROADMAP.md)).
+- Frame order on a link that is already open is not checked: frames carry no number on the link. This is planned for 0.1.5 (see [ROADMAP.md](ROADMAP.md)).
 - Every run of this patch was on one machine.
 
 ### Upgrading

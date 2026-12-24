@@ -6,6 +6,9 @@ export { LABEL } from './identity.js';
 export const CHANGE_ID = /^[a-z][a-z0-9-]{0,31}#[1-9][0-9]{0,8}$/;
 export const KIND = /^[a-z][a-z0-9-]{0,23}$/;
 export const REASON = /^[a-z][a-z0-9-]{0,31}$/;
+// What a new node uses unless its person says otherwise. A STUN server sees the
+// node's public address, never a change.
+export const DEFAULT_STUN = Object.freeze(['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302']);
 export const STUN_URL = /^stun:[A-Za-z0-9.-]{1,253}(?::[0-9]{1,5})?$/;
 export const MAX_TEXT = 8000;
 export const MAX_REFS = 16;

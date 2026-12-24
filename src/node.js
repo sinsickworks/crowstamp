@@ -24,6 +24,7 @@ import { Link, stopRtc } from './link.js';
 import { RelayClient, relayUrl } from './relay.js';
 import { CHANGE_ID, KIND, MAX_IDS, MAX_REFS, MAX_TEXT, REASON, SYNC_CHUNK, isGen } from './protocol.js';
 import { Store } from './store.js';
+import { TurnClient } from './turn.js';
 
 const RELAY_OFFER_TTL_MS = 30_000;
 const STAGES = new Set(['arrived', 'read', 'returned', 'applied', 'skipped']);
@@ -58,7 +59,7 @@ const AGENT_METHODS = new Set(['send', 'inbox', 'apply', 'skip', 'checkpoint', '
 const ADMIN_METHODS = new Set(['invite', 'accept', 'connect', 'forget', 'peers', 'status', 'delivery', 'why', 'stop']);
 
 export class CrowstampNode extends EventEmitter {
-  constructor(home, { faults = parseFaults(process.env.CROWSTAMP_FAULTS ?? process.env.RAVEN_FAULTS), now = () => Date.now(), helloTimeoutMs } = {}) {
+  constructor(home, { faults = parseFaults(process.env.CROWSTAMP_FAULTS ?? process.env.RAVEN_FAULTS), now = () => Date.now(), helloTimeoutMs, turnFetch } = {}) {
     super();
     this.store = new Store(home);
     this.home = this.store.home;
@@ -66,6 +67,8 @@ export class CrowstampNode extends EventEmitter {
     this.now = now;
     // How long a peer has to say hello on a new link; the link's own default unless a test shortens it.
     this.helloTimeoutMs = helloTimeoutMs;
+    // Only for tests: how TURN credentials are fetched.
+    this.turnFetch = turnFetch;
     this.stopping = false;
     this.started = false;
     // Junk from the relay is counted, not logged: anyone can drop blobs in a box.
@@ -80,6 +83,9 @@ export class CrowstampNode extends EventEmitter {
     this.self = publicOf(this.identity);
     this.config = data.config;
     if (this.config.relay) this.config.relay = relayUrl(this.config.relay);
+    this.turn = this.config.turn
+      ? new TurnClient({ service: this.config.turn, ...(this.turnFetch ? { fetchImpl: this.turnFetch } : {}), onError: () => this.emit('turn-error') })
+      : null;
     this.state = data.state;
     this.peers = new Map(data.peers.map(peer => [peer.id, peer]));
     this.changes = new Map(data.changes.map(change => [change.id, change]));
@@ -94,6 +100,8 @@ export class CrowstampNode extends EventEmitter {
     this.attempts = new Map();
     this.offers = new Map();
     this.invites = new Map();
+    // Peers whose relay offer waits for TURN credentials.
+    this.preparing = new Set();
     this.sessions = new Map();
     this.waiters = new Set();
     this.nonces = new Map();
@@ -239,14 +247,15 @@ export class CrowstampNode extends EventEmitter {
   // ---------------------------------------------------------------- pairing
 
   async invite() {
-    const link = this.#link('offer', INVITE_TTL_MS);
+    const turn = await this.#turnServers();
+    const link = this.#link('offer', INVITE_TTL_MS, turn);
     const desc = await link.createOffer();
     const n = randomId(12);
     const secret = randomId(32);
     this.invites.set(n, { secret, link, at: this.now() });
     link.once('close', () => this.invites.get(n)?.link === link && this.invites.delete(n));
     const code = encodeCode(this.identity, { v: 1, k: 'invite', n, node: this.self, secret, at: this.now(), desc });
-    return { code, node: this.self.label, expiresInMinutes: INVITE_TTL_MS / 60000 };
+    return { code, node: this.self.label, expiresInMinutes: INVITE_TTL_MS / 60000, ...this.#turnNote(turn) };
   }
 
   async accept(code) {
@@ -254,9 +263,10 @@ export class CrowstampNode extends EventEmitter {
     switch (decoded.payload.k) {
       case 'invite': {
         const invite = readInvite(decoded, this.now());
+        const turn = await this.#turnServers();
         const known = this.peers.has(invite.node.id);
         const peer = this.#addPeer(invite.node);
-        const link = this.#newLink(peer, 'answer', INVITE_TTL_MS);
+        const link = this.#newLink(peer, 'answer', INVITE_TTL_MS, turn, true);
         let answer;
         try {
           answer = await link.createAnswer(invite.desc);
@@ -268,7 +278,7 @@ export class CrowstampNode extends EventEmitter {
         }
         const reply = { v: 1, k: 'reply', n: invite.nonce, node: this.self, desc: answer, at: this.now() };
         reply.mac = replyMac(invite.secret, reply);
-        return { kind: 'reply', code: encodeCode(this.identity, reply), peer: peer.label, safety: safetyNumber(this.self.sign, peer.sign) };
+        return { kind: 'reply', code: encodeCode(this.identity, reply), peer: peer.label, safety: safetyNumber(this.self.sign, peer.sign), ...this.#turnNote(turn) };
       }
       case 'reply': {
         const { node, invite, desc } = readReply(decoded, this.invites, this.now());
@@ -297,12 +307,13 @@ export class CrowstampNode extends EventEmitter {
 
   async connect(label) {
     const peer = this.#peerByLabel(label);
-    const link = this.#newLink(peer, 'offer', OFFER_TTL_MS);
+    const turn = await this.#turnServers(peer);
+    const link = this.#newLink(peer, 'offer', OFFER_TTL_MS, turn);
     const n = randomId(12);
     this.offers.set(n, { peerId: peer.id, link, at: this.now(), via: 'manual' });
     const desc = await link.createOffer();
     const code = encodeCode(this.identity, { v: 1, k: 'offer', from: this.self.id, to: peer.id, n, at: this.now(), desc });
-    return { code, peer: peer.label, expiresInMinutes: OFFER_TTL_MS / 60000 };
+    return { code, peer: peer.label, expiresInMinutes: OFFER_TTL_MS / 60000, ...this.#turnNote(turn) };
   }
 
   #addPeer(node) {
@@ -398,12 +409,31 @@ export class CrowstampNode extends EventEmitter {
     return this.state.linkGen[peerId];
   }
 
+  /**
+   * TURN servers for a connection about to be made; none unless a person
+   * turned TURN on. Asking takes a moment, so what the caller knew before may
+   * no longer hold: this throws if the node is stopping or the peer is gone.
+   */
+  async #turnServers(peer = null) {
+    if (!this.turn) return [];
+    const servers = await this.turn.servers();
+    if (this.stopping) throw new CodeError('This node is stopping.');
+    if (peer && this.peers.get(peer.id) !== peer) throw new CodeError(`"${peer.label}" is no longer paired.`);
+    return servers;
+  }
+
+  /** Tells the person whether a code they are about to send has a TURN address in reach. */
+  #turnNote(servers) {
+    return this.turn ? { turn: servers.length ? 'ready' : 'unavailable' } : {};
+  }
+
   /** A link that says this node's hello itself, once, when its channel is open. */
-  #link(role, timeoutMs) {
+  #link(role, timeoutMs, turn = [], patient = false) {
     const link = new Link({
       gen: 0,
-      iceServers: this.config.stun ?? [],
+      iceServers: [...(this.config.stun ?? []), ...turn],
       connectTimeoutMs: timeoutMs,
+      patient,
       ...(this.helloTimeoutMs ? { helloTimeoutMs: this.helloTimeoutMs } : {}),
       hello: () => this.#hello()
     });
@@ -417,8 +447,8 @@ export class CrowstampNode extends EventEmitter {
     return { t: 'hello', session: latest || this.state.sessionGen || null, active: this.sessions.size > 0, at: this.now() };
   }
 
-  #newLink(peer, role, timeoutMs) {
-    const link = this.#link(role, timeoutMs);
+  #newLink(peer, role, timeoutMs, turn = [], patient = false) {
+    const link = this.#link(role, timeoutMs, turn, patient);
     this.#track(peer, link);
     return link;
   }
@@ -500,13 +530,27 @@ export class CrowstampNode extends EventEmitter {
 
   /** With a relay, keep a link to every peer. Without one, people reconnect with codes. */
   #maintain(peer) {
-    if (!this.relay || this.stopping || !this.peers.has(peer.id) || this.links.get(peer.id)?.state === 'open') return;
-    for (const link of this.attempts.get(peer.id) ?? []) if (link.state === 'connecting') return;
-    this.#offerViaRelay(peer).catch(() => {});
+    if (this.#needsLink(peer) && !this.preparing.has(peer.id)) this.#offerViaRelay(peer).catch(() => {});
+  }
+
+  #needsLink(peer) {
+    if (!this.relay || this.stopping || !this.peers.has(peer.id) || this.links.get(peer.id)?.state === 'open') return false;
+    return ![...(this.attempts.get(peer.id) ?? [])].some(link => link.state === 'connecting');
   }
 
   async #offerViaRelay(peer) {
-    const link = this.#newLink(peer, 'offer', RELAY_OFFER_TTL_MS);
+    let turn = [];
+    if (this.turn) {
+      this.preparing.add(peer.id);
+      try {
+        turn = await this.#turnServers(peer);
+      } finally {
+        this.preparing.delete(peer.id);
+      }
+      // The peer's own offer may have come in meanwhile.
+      if (!this.#needsLink(peer)) return;
+    }
+    const link = this.#newLink(peer, 'offer', RELAY_OFFER_TTL_MS, turn);
     const n = randomId(12);
     this.offers.set(n, { peerId: peer.id, link, at: this.now(), via: 'relay' });
     try {
@@ -518,6 +562,7 @@ export class CrowstampNode extends EventEmitter {
   }
 
   async #answerOffer(peer, nonce, desc, via) {
+    const turn = await this.#turnServers(peer);
     if (via === 'relay') {
       const mine = [...this.offers.values()].filter(offer => offer.peerId === peer.id && offer.via === 'relay');
       if (mine.length) {
@@ -526,7 +571,8 @@ export class CrowstampNode extends EventEmitter {
         for (const offer of mine) offer.link.close('glare');
       }
     }
-    const link = this.#newLink(peer, 'answer', via === 'relay' ? RELAY_OFFER_TTL_MS : OFFER_TTL_MS);
+    // An answer that a person carries has to wait for them; one through the relay arrives at once.
+    const link = this.#newLink(peer, 'answer', via === 'relay' ? RELAY_OFFER_TTL_MS : OFFER_TTL_MS, turn, via === 'manual');
     const answer = await link.createAnswer(desc);
     const reply = { v: 1, k: 'answer', from: this.self.id, to: peer.id, n: randomId(12), re: nonce, at: this.now(), desc: answer };
     if (via === 'relay') await this.relay.post(peer.id, this.#sealFor(peer, reply));
@@ -908,6 +954,7 @@ export class CrowstampNode extends EventEmitter {
       relay: Boolean(this.config.relay),
       relayIgnored: this.relayIgnored,
       stun: (this.config.stun ?? []).length > 0,
+      turn: Boolean(this.config.turn),
       peers: this.peerList().map(({ safety, ...peer }) => peer),
       inbox: { unread },
       sent: report.counts

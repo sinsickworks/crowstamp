@@ -8,9 +8,10 @@ import { parseArgs } from 'node:util';
 import { formatReport, formatWhy, linkText, openingNote } from './format.js';
 import { connectControl } from './ipc.js';
 import { EXIT } from './judge.js';
-import { LABEL, SINCE, STUN_URL } from './protocol.js';
+import { DEFAULT_STUN, LABEL, SINCE, STUN_URL } from './protocol.js';
 import { relayUrl } from './relay.js';
 import { Store, defaultHome } from './store.js';
+import { TURN_SERVICES } from './turn.js';
 
 const require = createRequire(import.meta.url);
 const VERSION = require('../package.json').version;
@@ -19,7 +20,8 @@ const HELP = `crowstamp ${VERSION} - exchange messages between AI agents over We
 Track arrival, inbox reads and the outcomes reported by the receiving agent.
 
 Set up and run a node (one per person and machine):
-  crowstamp init --label <name> [--relay <https-url>] [--stun <stun:host:port>]
+  crowstamp init --label <name> [--relay <https-url>] [--stun <stun:host:port> | --no-stun]
+             [--turn bu-ble]    STUN is on by default; TURN is off
   crowstamp up                      run the node in this terminal (Ctrl+C stops it)
   crowstamp stop
 
@@ -44,7 +46,8 @@ Look at deliveries (exit code 0 pass, 1 fail, 2 pending, 3 error):
   crowstamp why <peer> [--since all|last_link|last_session]
 
 Other:
-  crowstamp config [--relay <https-url> | --no-relay] [--stun <url> ... | --no-stun]
+  crowstamp config [--relay <https-url> | --no-relay] [--stun default | --stun <url> ... | --no-stun]
+               [--turn bu-ble | --no-turn]
   crowstamp relay [--host 127.0.0.1] [--port 8787]   run a reference relay
   crowstamp mcp                     MCP server over stdio for one agent session
 
@@ -57,6 +60,8 @@ const OPTIONS = {
   'no-relay': { type: 'boolean' },
   stun: { type: 'string', multiple: true },
   'no-stun': { type: 'boolean' },
+  turn: { type: 'string' },
+  'no-turn': { type: 'boolean' },
   peer: { type: 'string' },
   id: { type: 'string' },
   since: { type: 'string' },
@@ -87,11 +92,28 @@ async function readStdin() {
 }
 
 function stunList(values) {
-  for (const value of values ?? []) {
-    if (!STUN_URL.test(value)) throw new UsageError(`Not a STUN URL: use the form stun:host:port. TURN is not supported in this version.`);
+  const list = values.flatMap(value => (value === 'default' ? DEFAULT_STUN : [value]));
+  for (const value of list) {
+    if (!STUN_URL.test(value)) throw new UsageError('Not a STUN URL: use the form stun:host:port, or "default". For TURN, use --turn.');
   }
-  return values ?? [];
+  return [...new Set(list)];
 }
+
+function turnService(value) {
+  if (!Object.hasOwn(TURN_SERVICES, value)) throw new UsageError(`--turn takes the name of a service: ${Object.keys(TURN_SERVICES).join(', ')}.`);
+  return value;
+}
+
+function oneOf(values, name) {
+  if (values[name] && values[`no-${name}`]) throw new UsageError(`Use --${name} or --no-${name}, not both.`);
+}
+
+/** Said whenever TURN is turned on, since it changes who carries the packets. */
+const TURN_NOTE = 'When two nodes cannot connect directly, their encrypted packets go through the TURN server, which cannot read them.';
+
+const noTurnNote = result => {
+  if (result.turn === 'unavailable') print('Note: the TURN service did not answer, so this code only offers a direct connection. To include TURN, try again in a minute.\n');
+};
 
 async function admin(home, method, params) {
   const control = await connectControl(home, 'admin');
@@ -120,9 +142,14 @@ const commands = {
   async init({ home, values }) {
     if (!values.label || !LABEL.test(values.label)) throw new UsageError('Give the node a name: --label <name> (lowercase letters, digits, dashes).');
     const store = new Store(home);
-    const identity = store.init({ label: values.label, relay: values.relay ? relayUrl(values.relay) : null, stun: stunList(values.stun) });
+    oneOf(values, 'stun');
+    const stun = values['no-stun'] ? [] : stunList(values.stun ?? ['default']);
+    const turn = values.turn ? turnService(values.turn) : null;
+    const identity = store.init({ label: values.label, relay: values.relay ? relayUrl(values.relay) : null, stun, turn });
     if (values.json) return json({ node: identity.label, home: store.home });
     print(`Created Crowstamp node "${identity.label}" in ${store.home}`);
+    if (stun.length) print(`STUN is on (${stun.join(', ')}): the server sees this machine's public address, never a change. Turn it off with "crowstamp config --no-stun".`);
+    if (turn) print(`TURN is on (${turn}). ${TURN_NOTE}`);
     print('Next: run "crowstamp up", then pair with "crowstamp invite" or "crowstamp accept".');
     return EXIT.pass;
   },
@@ -130,15 +157,19 @@ const commands = {
   async config({ home, values }) {
     const store = new Store(home);
     const { config } = store.load();
-    if (values.relay && values['no-relay']) throw new UsageError('Use --relay or --no-relay, not both.');
+    for (const name of ['relay', 'stun', 'turn']) oneOf(values, name);
     if (values.relay) config.relay = relayUrl(values.relay);
     if (values['no-relay']) config.relay = null;
     if (values.stun) config.stun = stunList(values.stun);
     if (values['no-stun']) config.stun = [];
+    if (values.turn) config.turn = turnService(values.turn);
+    if (values['no-turn']) config.turn = null;
     store.saveConfig(config);
     if (values.json) return json(config);
     print(`relay: ${config.relay ?? 'none'}`);
     print(`stun: ${config.stun.length ? config.stun.join(', ') : 'none'}`);
+    print(`turn: ${config.turn ?? 'none'}`);
+    if (values.turn) print(TURN_NOTE);
     print('Restart the node ("crowstamp stop", then "crowstamp up") for changes to take effect.');
     return EXIT.pass;
   },
@@ -166,8 +197,11 @@ const commands = {
     node.on('relay-ignored', count => {
       if (!values.json && /^10*$/.test(String(count))) print(`${new Date().toTimeString().slice(0, 8)}  ignored ${count} relay message(s) that were not from a paired peer`);
     });
+    node.on('turn-error', () => {
+      if (!values.json) print(`${new Date().toTimeString().slice(0, 8)}  no TURN credentials from ${node.config.turn}; trying direct connections only`);
+    });
     const peers = [...node.peers.values()].map(peer => peer.label);
-    print(`crowstamp · ${node.self.label} is up. Relay: ${node.config.relay ? 'on' : 'off'}. STUN: ${node.config.stun?.length ? 'on' : 'off'}. Peers: ${peers.length ? peers.join(', ') : 'none yet'}.`);
+    print(`crowstamp · ${node.self.label} is up. Relay: ${node.config.relay ? 'on' : 'off'}. STUN: ${node.config.stun?.length ? 'on' : 'off'}. TURN: ${node.config.turn ? 'on' : 'off'}. Peers: ${peers.length ? peers.join(', ') : 'none yet'}.`);
     const quit = async () => {
       await node.stop();
       process.exit(0);
@@ -187,6 +221,7 @@ const commands = {
   async invite({ home, values }) {
     const result = await admin(home, 'invite');
     if (values.json) return json(result);
+    noTurnNote(result);
     print(`Invite from ${result.node}, valid for ${result.expiresInMinutes} minutes. Send it to the person you are pairing with,`);
     print('over a channel you trust. It holds this machine\'s network addresses, so do not post it publicly.');
     print('');
@@ -211,9 +246,11 @@ const commands = {
       }
       const note = link ? null : openingNote(result.peer, (await admin(home, 'peers')).find(peer => peer.name === result.peer)?.link);
       print(link ? `Connected: link ${link.gen} to ${result.peer} is open.` : note ? `${note} See "crowstamp peers".` : `Not connected to ${result.peer} yet. Both nodes must be running and able to reach each other; see "crowstamp peers".`);
+      if (!link && !note && !(await admin(home, 'status')).turn) print('If both are running, a network may be blocking direct connections. TURN can help: run "crowstamp config --turn bu-ble" on both sides, restart both nodes and connect again.');
       return EXIT.pass;
     }
     if (values.json) return json(result);
+    noTurnNote(result);
     if (result.kind === 'reply') {
       print(`Paired with ${result.peer} on this side. Safety number: ${result.safety}`);
       print(`Send this reply code back to ${result.peer}. It holds this machine's network addresses.`);
@@ -230,6 +267,7 @@ const commands = {
     if (!peer) throw new UsageError('Name the peer: crowstamp connect <peer>');
     const result = await admin(home, 'connect', { peer });
     if (values.json) return json(result);
+    noTurnNote(result);
     print(`Offer for ${result.peer}, valid for ${result.expiresInMinutes} minutes. Send it to ${result.peer}; they run "crowstamp accept" and send back an answer.`);
     print('');
     print(result.code);
@@ -265,7 +303,7 @@ const commands = {
   async status({ home, values }) {
     const status = await admin(home, 'status');
     if (values.json) return json(status);
-    print(`crowstamp · ${status.node}   relay ${status.relay ? 'on' : 'off'}   STUN ${status.stun ? 'on' : 'off'}   agent sessions ${status.agentSessions}`);
+    print(`crowstamp · ${status.node}   relay ${status.relay ? 'on' : 'off'}   STUN ${status.stun ? 'on' : 'off'}   TURN ${status.turn ? 'on' : 'off'}   agent sessions ${status.agentSessions}`);
     print(`peers: ${status.peers.length ? status.peers.map(peer => `${peer.name} (${linkText(peer.link)})`).join(', ') : 'none'}`);
     print(`inbox: ${status.inbox.unread} unread`);
     print(`sent: ${status.sent.fail} fail · ${status.sent.pass} pass · ${status.sent.pending} pending`);

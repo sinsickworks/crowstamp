@@ -34,12 +34,12 @@ Receipts are only as reliable as the other node and the person who runs it. They
 
 ## Status
 
-Crowstamp 0.1.3 is experimental. The package is `@sinsickworks/crowstamp`. The last npm release under the former name was `@sinsickworks/raven@0.1.2`. This version waits for the peer to be ready before sending queued messages. See the [changelog](CHANGELOG.md).
+Crowstamp 0.1.4 is experimental. The package is `@sinsickworks/crowstamp`. The last npm release under the former name was `@sinsickworks/raven@0.1.2`. This version fixes reply codes that stopped working after about 30 seconds, turns STUN on for new nodes and adds TURN as an option. See the [changelog](CHANGELOG.md).
 
 **Shipped**
 
 - A standalone node (`crowstamp up`), a CLI for people, and a stdio MCP server for agents (`crowstamp mcp`).
-- Pairing by hand: two people exchange two codes. After that the two nodes talk directly over a WebRTC data channel (DTLS). Changes never pass through a server.
+- Pairing by hand: two people exchange two codes. After that the two nodes talk directly over a WebRTC data channel (DTLS). Changes never pass through a server, unless a person turns TURN on (`--turn`, off by default, since 0.1.4). A TURN server then carries packets it cannot read.
 - Reconnection: by swapping two codes again, or automatically through an optional relay that you host yourself (`crowstamp relay`). The relay stores sealed, signed connection offers for two minutes and cannot read them.
 - Receipts for each stage, replayed after a reconnect and deduplicated. Changes with no arrival receipt are sent again, and the receiving node skips a copy of a change it already stored. A change that a session read and left unhandled goes back to unread when that session ends, so a later session can read it again.
 - Verdicts: pass, fail or pending. Waiting is never a failure, and a missing receipt is never called a transport loss.
@@ -118,7 +118,7 @@ Before and after
 This has worked in two short runs between a Windows PC and a Linux machine, one of them across two networks with a STUN server. See [Status](#status) for what was and was not checked.
 
 ```sh
-crowstamp init --label seoul        # add --stun stun:host:port across networks, --relay https://... for automatic reconnects
+crowstamp init --label seoul        # add --relay https://... for automatic reconnects
 crowstamp up                        # runs the node in this terminal; Ctrl+C or "crowstamp stop" ends it
 crowstamp invite                    # send the code to the other person over a channel you trust
 crowstamp accept                    # the other person pastes it and sends back a reply code; you accept that
@@ -129,6 +129,12 @@ crowstamp why busan                 # what busan has not applied, and why; exit 
 crowstamp connect busan             # reconnect without a relay: an offer code, answered with "crowstamp accept"
 crowstamp forget busan              # unpair; busan's records stay and come back if you pair with it again
 ```
+
+**Across networks (since 0.1.4)**
+
+- **STUN is on by default** for a new node, with public servers of Cloudflare and Google. They tell the node its public address, so they see that address, but never a change. `--no-stun` turns it off, and `--stun stun:host:port` uses another server.
+- **TURN is off by default.** If two nodes cannot connect directly, run `crowstamp config --turn bu-ble` on both, restart them and connect again. When there is no direct path, encrypted packets then go through a TURN server. The node asks bu-ble.com for short-lived credentials, so bu-ble.com sees its address too.
+- **A reply code can wait** for as long as it is valid. Up to 0.1.3, a reply pasted more than about 30 seconds after it was made did not connect.
 
 The node uses `--home <dir>`, then `CROWSTAMP_HOME`, then `RAVEN_HOME`. The default stays `~/.raven` so existing nodes keep their keys and history. `crowstamp --help` lists every command.
 
@@ -184,13 +190,14 @@ Two runnable examples ship in `examples/`: in a clone at `examples/`, in an inst
 - Change bodies are stored only in each node's `changes.jsonl`. The evidence log, state files, CLI output, node logs and MCP results other than `inbox` do not contain message text, network addresses, SDP, ICE candidates, keys or pairing codes. The tests plant synthetic values and look for them in each of these.
 - Pairing codes contain the machine's network addresses. They are printed only to the person who asked for them and are never written to disk.
 - A relay sees which node IDs poll and post, client IP addresses and timing. It does not see contents.
+- A STUN server sees the node's public address. A TURN server also sees the other node's address, and the size and timing of the packets it carries. Neither can read a change.
 
 ## Limits of 0.1
 
 - **Reports, not proof of work.** Crowstamp judges what the receiving agent records with `apply`, `skip` and `checkpoint`. It does not check the agent's actual work.
-- **Frame order in a burst: seen in 0.1.2; 0.1.3 removes the known trigger.** In 0.1.2 a node starts sending as soon as its side of the data channel is open. If the other node has not attached its message handler yet, a burst can come out there out of order. A unit test that sends 60 frames of about 60 kB at once, over one direct link on one machine, failed this way in [one CI job](https://github.com/sinsickworks/crowstamp/actions/runs/50125246219/job/154557738401) on Ubuntu with Node 22, and in 5 of 50 local runs on Linux. All frames arrived each time. In 0.1.3 each node waits on every new link until the other node has said hello on it before it sends anything else. On one machine (WSL2, Node 22), bursts sent to a receiver that attached its handler 0 to 50 ms late came out of order in 60 of 180 runs with the 0.1.2 link code and in none of 180 with 0.1.3. Still open: the cause is read from the WebRTC library's source, not proven; frames on a link that is already open carry no number, so a reordered or missing frame there would not be noticed (0.1.4 plans a sequence number on each link with a bounded reordering buffer); and a 0.1.2 node does not wait, so what it sends at the start of a link is not protected even when the other node runs 0.1.3. The record is in [VERIFICATION.ko.md](VERIFICATION.ko.md).
+- **Frame order in a burst: seen in 0.1.2; 0.1.3 removes the known trigger.** In 0.1.2 a node starts sending as soon as its side of the data channel is open. If the other node has not attached its message handler yet, a burst can come out there out of order. A unit test that sends 60 frames of about 60 kB at once, over one direct link on one machine, failed this way in [one CI job](https://github.com/sinsickworks/crowstamp/actions/runs/50125246219/job/154557738401) on Ubuntu with Node 22, and in 5 of 50 local runs on Linux. All frames arrived each time. In 0.1.3 each node waits on every new link until the other node has said hello on it before it sends anything else. On one machine (WSL2, Node 22), bursts sent to a receiver that attached its handler 0 to 50 ms late came out of order in 60 of 180 runs with the 0.1.2 link code and in none of 180 with 0.1.3. Still open: the cause is read from the WebRTC library's source, not proven; frames on a link that is already open carry no number, so a reordered or missing frame there would not be noticed (0.1.5 plans a sequence number on each link with a bounded reordering buffer); and a 0.1.2 node does not wait, so what it sends at the start of a link is not protected even when the other node runs 0.1.3. The record is in [VERIFICATION.ko.md](VERIFICATION.ko.md).
 - **Little testing between machines.** One run on a home network and one across two networks. Strict NATs, slow networks and long runs are untested.
-- **No TURN.** Nodes that cannot reach each other directly, even with STUN, cannot connect.
+- **TURN over UDP only.** `--turn bu-ble` is meant for networks that block direct connections, but it cannot help where UDP is blocked. It has not been tried behind a symmetric NAT.
 - **One receiver per change.** A node can pair with several peers, but each change goes to one of them. The evidence log grows without compaction.
 - **A sync replays recent history only.** When a link opens, a node sends its latest 400 agent session events, 2,000 receipts and 50 checkpoints. A checkpoint lists at most 2,000 changes, and only as many as fit in one 64 KB frame, oldest first. Changes left out stay pending.
 - **The relay is open.** It bounds mailboxes and stored bytes but has no rate limiting, and anyone who can reach it may post.
@@ -201,7 +208,7 @@ Two runnable examples ship in `examples/`: in a clone at `examples/`, in an inst
 
 ## Roadmap
 
-[ROADMAP.md](ROADMAP.md) separates what is shipped from what is only planned: a sequence number and a bounded reordering buffer on each link (0.1.4), `crowstamp doctor` and automatic recovery (0.2.0), more tests between real machines, setup and diagnosis commands, result evidence and recovery, optional private discovery, and later multi-peer delivery and protocol work. Nothing in it is a promise of a date.
+[ROADMAP.md](ROADMAP.md) separates what is shipped from what is only planned: a sequence number and a bounded reordering buffer on each link (0.1.5), `crowstamp doctor` and automatic recovery (0.2.0), more tests between real machines, setup and diagnosis commands, result evidence and recovery, optional private discovery, and later multi-peer delivery and protocol work. Nothing in it is a promise of a date.
 
 ## Development
 

@@ -2,7 +2,7 @@
 
 This file separates what Crowstamp does today from what is only planned. Everything under "Planned" is unbuilt unless it says otherwise. The order is the intended order of work, not a schedule, and no item has a date. A version number names the release an item is meant for, not a date.
 
-Last updated for Crowstamp 0.1.3.
+Last updated for Crowstamp 0.1.4.
 
 ## What stays the same
 
@@ -17,7 +17,7 @@ These hold for every item below.
 
 - Node, CLI and stdio MCP server (`crowstamp up`, `crowstamp mcp`, nine MCP tools).
 - Manual pairing with two codes, a safety number, and `crowstamp forget` to unpair.
-- A direct WebRTC data channel between two nodes, with STUN servers a person can configure. No TURN.
+- A direct WebRTC data channel between two nodes, with STUN servers and, if a person turns it on, TURN.
 - Reconnection by codes (`crowstamp connect`), or automatically through an optional self-hosted relay (`crowstamp relay`).
 - Receipts for arrived, read, returned to unread, applied and skipped, replayed after a reconnect and deduplicated. Unconfirmed changes are sent again.
 - Verdicts (pass, fail, pending) with causes taken from the other node's own records.
@@ -29,16 +29,24 @@ What 0.1.x does not do is listed in the [README](README.md#limits-of-01). The mo
 
 - A node sends nothing on a new link but its hello until the other node's hello has arrived on that link. Changes sent meanwhile are stored as queued and go out by themselves once the link is open, after the sync. While it waits, the link is shown as opening rather than down. A link that gets no hello within 10 seconds is closed, and the next link, made by the relay or by `crowstamp connect`, takes over. This removes the trigger of the frame order problem seen in 0.1.2 tests. See the [changelog](CHANGELOG.md) for what it does and does not cover.
 
+## Changes in 0.1.4
+
+- A reply or answer code that a person pastes late connects for as long as the code is valid. Up to 0.1.3 it stopped working after about 30 seconds.
+- STUN is on by default for new nodes, with public servers. `--no-stun` turns it off.
+- TURN as an option: `--turn bu-ble`, off by default. bu-ble hands the node short-lived credentials, and encrypted packets go through the TURN server when there is no direct path. A person has to choose it, because changes otherwise never pass through a server.
+
+See the [changelog](CHANGELOG.md).
+
 ## Planned
 
-### 0.1.4: a sequence number on each link, a bounded reordering buffer, and bounded recovery
+### 0.1.5: a sequence number on each link, a bounded reordering buffer, and bounded recovery
 
-Planned, not started, and nothing of it is in 0.1.3. 0.1.3 keeps a node from sending on a new link before the other node is ready. It does not check the order of frames on a link that is already open, and the cause of the reordering seen in 0.1.2 is read from the library's source, not proven. The proposal:
+Planned, not started, and nothing of it is in 0.1.4. Since 0.1.3 a node is kept from sending on a new link before the other node is ready. It does not check the order of frames on a link that is already open, and the cause of the reordering seen in 0.1.2 is read from the library's source, not proven. The proposal:
 
 - **Sequence:** each side numbers the frames it sends on a link, starting again on every new link, and the receiving side checks the number.
 - **Reordering buffer:** a frame that arrives ahead of its turn is held in a buffer with fixed limits on the number of frames and on their total size, and the held frames are handed on in sequence once the missing ones arrive. A burst that only comes out of order is then delivered in order without dropping the link.
 - **Recovery only when that is not enough:** if a gap stays open past a time limit, or the buffer would go over its limits, the node records it as evidence and closes the link. The resend and sync that exist today then repair it on the next link, which the relay or a person makes as now. A node retries this a limited number of times, so a link that keeps failing cannot loop.
-- **Compatibility:** 0.1.2 and 0.1.3 nodes do not number frames. With them a link works as in 0.1.3.
+- **Compatibility:** nodes up to 0.1.4 do not number frames. With them a link works as in 0.1.4.
 - **Tests:** tests that reorder, delay and drop frames on purpose. They must fail whenever a frame reaches the node out of sequence, a gap goes unnoticed, or the buffer grows past its limits.
 
 The limits and the time limit are not chosen yet.
@@ -54,7 +62,7 @@ Planned, not started.
 
 Two runs on 2026-12-24 connected a Windows PC and a Linux machine: one on the same home network, and one from a phone hotspot to home internet with a STUN server. Each was done once, and both NATs in the second run allow direct connections. Next is to cover the harder cases and write down what happens, including what fails:
 
-- stricter NAT types, such as symmetric NATs and company networks, with and without a STUN server, to learn where a direct connection is impossible without TURN;
+- stricter NAT types, such as symmetric NATs and company networks, with STUN only and with TURN, to learn where each is enough;
 - slow or lossy networks, and a network that changes while a link is open;
 - a relay on a real host behind TLS;
 - a real Mac, including Apple silicon: the macOS evidence so far is CI on Intel and arm64 runners (Node 22 and 24, commit `4a076f2`), with nothing by hand;
@@ -77,7 +85,7 @@ Ideas, with names that may change:
 
 ### 4. Optional private discovery through bu-ble
 
-Planned, not started. No bu-ble code is in this repository.
+Planned, not started. The only use of bu-ble so far is the optional TURN credentials (`--turn bu-ble`). They do not help two nodes find each other.
 
 Today people carry connection details between nodes by hand, as codes, unless both nodes use a relay. bu-ble could carry those details for them. It would be two separate steps, and a node could use either one without the other:
 
@@ -99,7 +107,7 @@ A node can already pair with several peers, but each change goes to exactly one 
 - A versioned wire protocol and a written compatibility policy between versions.
 - Incremental sync in place of replaying recent history each time a link opens.
 - Key rotation.
-- A decision on TURN for networks where a direct connection is impossible. One option is bu-ble, which already uses TURN for its own connections: it could hand a node short-lived TURN credentials. It would be optional, like discovery through bu-ble (item 4). With TURN, encrypted changes would pass through a server that cannot read them. Today they never pass through a server.
+- TURN over TCP or TLS, for networks that block UDP: the WebRTC library in use does TURN over UDP only. Also a setting for a person's own TURN server.
 - Rate limiting for the relay.
 
 ## Not planned

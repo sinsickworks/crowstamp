@@ -94,13 +94,13 @@ export class Store {
     return existsSync(this.file('identity.json'));
   }
 
-  init({ label, relay = null, stun = [] }) {
+  init({ label, relay = null, stun = [], turn = null }) {
     if (this.exists()) throw new Error(`A Crowstamp node already exists in ${this.home}.`);
     mkdirSync(this.home, { recursive: true, mode: 0o700 });
     const identity = createIdentity(label);
     writeJson(this.file('identity.json'), identity, true);
     writeFileSync(this.file('control.token'), `${randomId(32)}\n`, { mode: 0o600 });
-    writeJson(this.file('config.json'), { relay, stun });
+    writeJson(this.file('config.json'), { relay, stun, turn });
     writeJson(this.file('peers.json'), { peers: [] });
     writeJson(this.file('state.json'), { seq: 0, sessionGen: 0, linkGen: {} });
     return identity;
@@ -111,7 +111,7 @@ export class Store {
     this.#unterminated.clear();
     return {
       identity: readJson(this.file('identity.json')),
-      config: readJson(this.file('config.json'), { relay: null, stun: [] }),
+      config: readJson(this.file('config.json'), { relay: null, stun: [], turn: null }),
       peers: readJson(this.file('peers.json'), { peers: [] }).peers,
       state: readJson(this.file('state.json'), { seq: 0, sessionGen: 0, linkGen: {} }),
       changes: readLines(this.file('changes.jsonl'), this.#unterminated),

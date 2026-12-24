@@ -10,8 +10,10 @@
 // as the channel opened has come out of the receiving side out of order (see
 // VERIFICATION.ko.md, "링크 프레임 순서").
 
+import { randomBytes } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { PeerConnection, cleanup, initLogger } from 'node-datachannel';
+import { selfSigned } from './cert.js';
 import { MAX_FRAME, isGen } from './protocol.js';
 
 export { MAX_FRAME };
@@ -23,6 +25,9 @@ export const HELLO_TIMEOUT_MS = 10_000;
 // code units (UTF-16), 2,097,152: not bytes, and not the memory they take.
 export const EARLY_FRAMES = 64;
 export const EARLY_CHARS = 2 * 1024 * 1024;
+
+// Time for a failed attempt to let go of its port before the next one takes it.
+const RETRY_MS = 250;
 
 let rtcReady = false;
 
@@ -57,15 +62,24 @@ export function isHello(frame) {
  * Events: 'channel-open' (the channel is open here and this side's hello is
  * sent), 'open' (the other side's hello arrived; its frame is the argument),
  * 'frame', 'bad-frame' (a reason), 'close' (reason, wasOpen).
+ *
+ * With `patient`, for an answer that a person carries by hand, the link keeps
+ * waiting until connectTimeoutMs. The WebRTC library gives an answering side
+ * about 30 seconds, much less than it takes to send a code to someone and have
+ * them paste it. A patient link lets the offering side speak first, and when an
+ * attempt fails it starts another with the same certificate, ICE credentials
+ * and port, so that the answer the other person holds stays good.
  */
 export class Link extends EventEmitter {
-  constructor({ gen, iceServers = [], connectTimeoutMs = 20000, helloTimeoutMs = HELLO_TIMEOUT_MS, hello = () => ({ t: 'hello' }) }) {
+  constructor({ gen, iceServers = [], connectTimeoutMs = 20000, helloTimeoutMs = HELLO_TIMEOUT_MS, hello = () => ({ t: 'hello' }), patient = false }) {
     super();
     startRtc();
     this.gen = gen;
     // connecting, then open once the channel is open and the other side's hello is in, then closed.
     this.state = 'connecting';
     this.channelOpen = false;
+    // Whether the two sides ever had a secure connection on this link.
+    this.reached = false;
     this.closeReason = null;
     this.expectedFingerprint = null;
     this.helloTimeoutMs = helloTimeoutMs;
@@ -73,12 +87,52 @@ export class Link extends EventEmitter {
     this.peerHello = null;
     this.early = [];
     this.earlyChars = 0;
-    this.pc = new PeerConnection(`raven-${gen}`, { iceServers });
-    this.pc.onStateChange(state => {
-      if (state === 'failed' || state === 'closed' || state === 'disconnected') this.close(`connection-${state}`);
-    });
+    this.iceServers = iceServers;
+    this.patient = patient ? { ...selfSigned(), ufrag: randomBytes(8).toString('hex'), pwd: randomBytes(16).toString('hex') } : null;
+    this.#open();
     this.timer = setTimeout(() => this.state === 'connecting' && this.close('connect-timeout'), connectTimeoutMs);
     this.timer.unref?.();
+  }
+
+  #open() {
+    const own = this.patient;
+    const pc = new PeerConnection(`raven-${this.gen}`, {
+      iceServers: this.iceServers,
+      ...(own ? { certificatePemFile: own.cert, keyPemFile: own.key, disableAutoNegotiation: true } : {}),
+      ...(own?.port ? { portRangeBegin: own.port, portRangeEnd: own.port } : {})
+    });
+    this.pc = pc;
+    pc.onStateChange(state => {
+      if (this.pc !== pc) return;
+      if (state === 'connected') this.reached = true;
+      if (state !== 'failed' && state !== 'closed' && state !== 'disconnected') return;
+      if (!this.#retry()) this.close(`connection-${state}`);
+    });
+  }
+
+  /** Start a patient answer over, unless the other side got through once: then its code is used up. */
+  #retry() {
+    if (!this.patient?.port || this.state !== 'connecting' || this.reached) return false;
+    const failed = this.pc;
+    this.pc = null;
+    this.patient.timer = setTimeout(() => {
+      if (this.state !== 'connecting') return;
+      try {
+        this.#open();
+        this.#answer();
+      } catch {
+        this.close('connection-failed');
+      }
+    }, RETRY_MS);
+    this.patient.timer.unref?.();
+    try { failed.close(); } catch { /* already closed */ }
+    return true;
+  }
+
+  #answer() {
+    this.pc.onDataChannel(channel => this.#attach(channel));
+    this.#remote(this.offer, 'offer');
+    if (this.patient) this.pc.setLocalDescription('answer', { iceUfrag: this.patient.ufrag, icePwd: this.patient.pwd });
   }
 
   async createOffer() {
@@ -88,10 +142,14 @@ export class Link extends EventEmitter {
   }
 
   async createAnswer(remote) {
-    this.pc.onDataChannel(channel => this.#attach(channel));
-    this.#remote(remote, 'offer');
+    // An offer leaves open who starts the DTLS handshake. A patient answer
+    // leaves it to the offering side, which starts when it has the answer.
+    this.offer = this.patient ? { ...remote, sdp: String(remote.sdp).replace(/^a=setup:actpass/gm, 'a=setup:active') } : remote;
+    this.#answer();
     await this.#gathered();
-    return this.#local();
+    const answer = this.#local();
+    if (this.patient) this.patient.port = Number(/^a=candidate:\S+ 1 UDP \d+ \S+ (\d+) typ host/mi.exec(answer.sdp)?.[1]) || null;
+    return answer;
   }
 
   acceptAnswer(remote) {
@@ -115,10 +173,12 @@ export class Link extends EventEmitter {
     this.state = 'closed';
     this.closeReason = reason;
     clearTimeout(this.timer);
+    clearTimeout(this.patient?.timer);
+    this.patient = null;
     this.early = [];
     this.earlyChars = 0;
     try { this.channel?.close(); } catch { /* already closed */ }
-    try { this.pc.close(); } catch { /* already closed */ }
+    try { this.pc?.close(); } catch { /* already closed */ }
     this.emit('close', reason, wasOpen);
   }
 

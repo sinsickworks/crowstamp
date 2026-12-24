@@ -23,7 +23,7 @@ test('a home holds keys, settings and logs, and is created once', () => {
   assert.throws(() => store.init({ label: 'seoul' }), /already exists/);
   const loaded = store.load();
   assert.equal(loaded.identity.label, 'seoul');
-  assert.deepEqual(loaded.config, { relay: null, stun: [] });
+  assert.deepEqual(loaded.config, { relay: null, stun: [], turn: null });
   assert.match(store.token(), /^[A-Za-z0-9_-]{43}$/);
   if (process.platform !== 'win32') assert.equal(statSync(store.file('identity.json')).mode & 0o077, 0);
   store.appendEvidence({ n: 1, kind: 'test' });

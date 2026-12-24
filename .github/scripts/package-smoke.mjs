@@ -48,7 +48,7 @@ try {
   const bin = path.join(project, 'node_modules', ...pkg.name.split('/'), 'bin', 'crowstamp.js');
   const home = path.join(work, 'home');
   const crowstamp = (...args) => execFileSync(process.execPath, [bin, ...args, '--home', home], { encoding: 'utf8' });
-  crowstamp('init', '--label', 'packcheck');
+  crowstamp('init', '--label', 'packcheck', '--no-stun');
   node = spawn(process.execPath, [bin, 'up', '--home', home], { stdio: 'ignore' });
   const exited = new Promise(resolve => node.once('exit', resolve));
   let status = null;

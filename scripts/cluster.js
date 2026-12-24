@@ -196,7 +196,7 @@ export class Cluster {
 
   async node(label, { relay = null, faults = '', start = true } = {}) {
     const home = path.join(this.dir, label);
-    const init = await cli(['init', '--label', label, '--home', home, ...(relay ? ['--relay', relay] : [])]);
+    const init = await cli(['init', '--label', label, '--home', home, '--no-stun', ...(relay ? ['--relay', relay] : [])]);
     if (init.code !== 0) throw new Error(`crowstamp init failed: ${init.stderr}`);
     const node = new NodeProcess(this, label, home);
     this.nodes.push(node);
