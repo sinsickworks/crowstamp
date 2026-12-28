@@ -27,6 +27,33 @@ export function relayUrl(value) {
   return url.href.replace(/\/+$/, '');
 }
 
+/** Read the public health endpoint only. No mailbox, signatures or redirects. */
+export async function probeRelay(url, timeoutMs = 2_000) {
+  if (!url) return 'off';
+  const signal = AbortSignal.timeout(timeoutMs);
+  try {
+    const response = await fetch(relayUrl(url) + '/v1/health', { signal, redirect: 'manual' });
+    if (response.status !== 200) {
+      await response.body?.cancel();
+      return 'http-error';
+    }
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of response.body) {
+      size += chunk.length;
+      if (size > 1024) return 'invalid-response';
+      chunks.push(chunk);
+    }
+    try {
+      return JSON.parse(Buffer.concat(chunks).toString('utf8'))?.ok === true ? 'ok' : 'invalid-response';
+    } catch {
+      return 'invalid-response';
+    }
+  } catch {
+    return signal.aborted ? 'timeout' : 'unreachable';
+  }
+}
+
 function reply(res, status, body) {
   const text = JSON.stringify(body);
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'content-length': Buffer.byteLength(text) });

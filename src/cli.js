@@ -3,8 +3,8 @@
 // agent starts. Pairing codes are printed only to the person who asked for
 // them and are never written to disk.
 
-import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
+import { formatDoctor, readDoctor, VERSION } from './doctor.js';
 import { formatReport, formatWhy, linkText, openingNote } from './format.js';
 import { connectControl } from './ipc.js';
 import { EXIT } from './judge.js';
@@ -12,9 +12,6 @@ import { DEFAULT_STUN, LABEL, SINCE, STUN_URL } from './protocol.js';
 import { relayUrl } from './relay.js';
 import { Store, defaultHome } from './store.js';
 import { TURN_SERVICES } from './turn.js';
-
-const require = createRequire(import.meta.url);
-const VERSION = require('../package.json').version;
 
 const HELP = `crowstamp ${VERSION} - exchange messages between AI agents over WebRTC.
 Track arrival, inbox reads and the outcomes reported by the receiving agent.
@@ -26,6 +23,7 @@ Set up and run a node (one per person and machine):
   crowstamp init --label <name> [--relay <https-url>] [--stun <stun:host:port> | --no-stun]
              [--turn bu-ble]    STUN is on by default; TURN is off
   crowstamp up                      run the node in this terminal (Ctrl+C stops it)
+  crowstamp doctor [--json]         check the node, relay and peer links (0 ready, 2 pending, 3 error)
   crowstamp stop
 
 Pair two nodes (both running; codes go over a channel you trust):
@@ -202,6 +200,9 @@ const commands = {
         paired: () => `paired with ${name(event.peer)}`,
         'link-open': () => `link ${event.link} to ${name(event.peer)} open`,
         'link-closed': () => `link ${event.link} to ${name(event.peer)} closed (${event.reason})`,
+        'link-failed': () => `connection to ${name(event.peer)} failed (${event.reason})`,
+        'reconnect-scheduled': () => `retrying ${name(event.peer)} in ${event.delayMs / 1000}s`,
+        'reconnect-attempt': () => `reconnecting to ${name(event.peer)} via relay (${event.role})`,
         arrived: () => (event.dup ? `${event.change} arrived again from ${name(event.peer)}: duplicate skipped` : `${event.change} arrived from ${name(event.peer)}`),
         'session-start': () => `agent session ${event.session} started`,
         'session-end': () => `agent session ${event.session} ended (${event.reason})`,
@@ -315,6 +316,16 @@ const commands = {
       if (note) print(note);
     }
     return EXIT.pass;
+  },
+
+  async doctor({ home, values, args }) {
+    if (args.length || Object.keys(values).some(key => !['home', 'json', 'ascii'].includes(key))) {
+      throw new UsageError('Usage: crowstamp doctor [--home <dir>] [--json]');
+    }
+    const report = await readDoctor(home);
+    if (values.json) json(report);
+    else print(formatDoctor(report));
+    return EXIT[report.status];
   },
 
   async status({ home, values }) {

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+
+### Added
+
+- `crowstamp doctor [--json]` checks local control, the running version, relay health and peer links. It reports the last connection, failure and relay attempt, plus the next scheduled retry. It is available to local administrators only.
+- Failed connection attempts now leave a reason even before a peer says hello. Relay retries use independent waits per peer, starting at one second and doubling to a maximum of one minute. Failure and retry history survives a restart. Live timers start fresh.
+
+### Fixed
+
+- A failed relay answer now releases the connecting link promptly. If the relay loses a response after both peers have already connected, the link stays open.
+
+### Upgrading
+
+Stop the previous node, keep its home, and start it with the updated CLI. A 0.2.0 CLI can show basic status for a running 0.1.5 node, with unknown version and a restart hint. The wire format, nine MCP tools and three-attempt limit after a frame order fault stay the same.
+
 ## 0.1.5 (2026-12-28)
 
 ### Added

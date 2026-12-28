@@ -139,6 +139,7 @@ test('changes sent while a new link waits for the peer\'s hello are kept, then g
     ids.push(result.id);
   }
   assert.deepEqual((await agent.call('status')).peers[0].link, OPENING);
+  assert.equal((await seoul.diagnose()).peers[0].state, 'waiting-for-hello');
   const stored = readFileSync(path.join(seoul.home, 'changes.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line).id);
   assert.deepEqual(stored, ids, 'every body is on disk before anything goes out');
   assert.deepEqual(kinds(seoul, 'sent'), []);
@@ -194,6 +195,15 @@ test('a peer that does not say hello in time: the link shows as opening, then do
 
   const [reason, wasOpen] = await closed;
   assert.deepEqual([reason, wasOpen], ['hello-timeout', false]);
+  const diagnosis = await cli(['doctor', '--json', '--home', seoul.home]);
+  assert.equal(diagnosis.code, EXIT.pending);
+  const { peers: [peer], advice } = JSON.parse(diagnosis.stdout);
+  assert.equal(peer.state, 'down');
+  assert.equal(peer.lastFailure.reason, 'hello-timeout');
+  assert.ok(peer.lastFailure.at >= peer.lastConnectedAt);
+  assert.equal(peer.nextRetryAt, null);
+  assert.match(advice.join(' '), /crowstamp connect busan/);
+  assert.doesNotMatch(diagnosis.stdout, /Synthetic task|candidate|fingerprint|safety/);
   assert.equal(seoul.links.get(B), undefined);
   // Down again, and said so as before: nothing is opening any more.
   assert.deepEqual(seoul.peerList()[0].link, DOWN);

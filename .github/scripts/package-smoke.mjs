@@ -20,7 +20,7 @@ let node = null;
 try {
   const [packed] = JSON.parse(execSync(`npm pack --json --pack-destination "${work}"`, { cwd: root, encoding: 'utf8' }));
   const files = packed.files.map(file => file.path);
-  for (const needed of ['package.json', 'bin/crowstamp.js', 'bin/raven.js', 'src/index.js', 'src/demo.js', 'src/cluster.js', 'src/order.js', 'README.md', 'CHANGELOG.md', 'LICENSE']) {
+  for (const needed of ['package.json', 'bin/crowstamp.js', 'bin/raven.js', 'src/index.js', 'src/demo.js', 'src/cluster.js', 'src/order.js', 'src/doctor.js', 'src/recovery.js', 'README.md', 'CHANGELOG.md', 'LICENSE']) {
     assert.ok(files.includes(needed), `${needed} is missing from the package`);
   }
   for (const file of files) {
@@ -72,10 +72,17 @@ try {
     }
   }
   assert.equal(status?.node, 'packcheck', 'the node did not answer "crowstamp status" within 20 seconds');
+  const check = JSON.parse(crowstamp('doctor', '--json'));
+  assert.equal(check.status, 'pass');
+  assert.equal(check.nodeVersion, pkg.version);
+  assert.equal(check.cliVersion, pkg.version);
+  assert.equal(check.node, 'packcheck');
+  assert.equal(check.relay, 'off');
+  assert.deepEqual(check.peers, []);
   crowstamp('stop');
   assert.equal(await exited, 0);
   node = null;
-  console.log('crowstamp up, status and stop: ok');
+  console.log('crowstamp up, status, doctor and stop: ok');
 } finally {
   node?.kill();
   rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });

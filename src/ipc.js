@@ -261,13 +261,19 @@ export async function connectControl(home, role, { handshakeMs = HANDSHAKE_MS } 
   return {
     info,
     get closed() { return closed; },
-    call(method, params = {}) {
+    call(method, params = {}, { timeoutMs = 0 } = {}) {
       if (closed) return Promise.reject(new ControlError('closed', 'The Crowstamp node is not running. Start it with "crowstamp up".'));
       const id = next++;
+      let deadline;
       return new Promise((resolve, reject) => {
+        if (timeoutMs > 0) deadline = setTimeout(() => {
+          pending.delete(id);
+          reject(new ControlError('not-answering', 'The node did not answer the control call in time.'));
+          socket.destroy();
+        }, timeoutMs);
         pending.set(id, { resolve, reject });
         write(socket, { id, method, params });
-      });
+      }).finally(() => clearTimeout(deadline));
     },
     close() {
       socket.end();

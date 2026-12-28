@@ -2,7 +2,7 @@
 
 This file separates what Crowstamp does today from what is only planned. Everything under "Planned" is unbuilt unless it says otherwise. The order is the intended order of work, not a schedule, and no item has a date. A version number names the release an item is meant for, not a date.
 
-Last updated for the 0.1.5 release.
+Last updated for the 0.2.0 development build.
 
 ## What stays the same
 
@@ -23,7 +23,7 @@ These hold for every item below.
 - Verdicts (pass, fail, pending) with causes taken from the other node's own records.
 - Automated tests on one machine, one recorded exchange between two LLM agent clients on one machine, and two runs between two physical machines with Claude Code on both. See the [README](README.md#status) and [VERIFICATION.ko.md](VERIFICATION.ko.md).
 
-What 0.1.x does not do is listed in the [README](README.md#limits-of-01). The most important gap: `applied` is the receiving agent's own report, and Crowstamp does not check the work behind it.
+See [current limits](README.md#current-limits). The main gap remains that `applied` is the receiving agent's own report. Crowstamp does not check the work behind it.
 
 ## Changes in 0.1.3
 
@@ -44,14 +44,13 @@ See the [changelog](CHANGELOG.md).
 - On failure the link closes, records a reason and uses the existing resync and resend on reconnect. The node detecting the fault limits relay recovery to three attempts. A manual connection or a stable link resets that budget. See the [technical notes](TECHNICAL.ko.md) for exact behavior.
 - Tests inject out-of-order, duplicate, delayed and missing frames. They cover both recovery and the retry limit.
 
+## 0.2.0 development build (unreleased)
+
+- [`crowstamp doctor`](README.md#check-a-connection) checks the local control connection, compares versions, probes the running node's configured relay and shows per-peer history and upcoming retries. Human and JSON reports omit addresses and secrets.
+- Automatic recovery through a relay now waits longer after each failed attempt, up to one minute. The node logs failures before the first hello, retry times and outcomes. Manual recovery still works without a relay.
+- Local tests cover a relay outage, a failed link, a lost HTTP response after successful signaling and queued delivery after recovery. The real-network tests below remain open.
+
 ## Planned
-
-### 0.2.0: `crowstamp doctor` and automatic recovery
-
-Planned, not started.
-
-- `crowstamp doctor`: the checks listed under item 2 below, plus each peer's link state and why its last connection attempt ended, for example no hello in time.
-- Automatic recovery: a node notices a link that stays down or keeps failing and tries again by itself, with increasing waits, through the relay where there is one, and records what it did. Without a relay, reconnecting still needs a person to swap codes.
 
 ### 1. More tests between real machines
 
@@ -65,12 +64,11 @@ Two runs on 2026-12-24 connected a Windows PC and a Linux machine: one on the sa
 
 Results go into the verification record with dates, versions and the cases that did not work.
 
-### 2. Setup, diagnosis and running as a service
+### 2. Setup and running as a service
 
 Ideas, with names that may change:
 
 - `crowstamp setup`: one guided path through creating a node, starting it and pairing, in place of five separate commands.
-- `crowstamp doctor` (planned for 0.2.0, above): checks that a person now does by hand. Is the node running and the same version as the CLI? Is the control connection answering? Is the relay reachable? Which peers are linked, and when did each last connect? It would print no addresses or secrets.
 - Service mode: registering the node with the operating system so that it starts at login and restarts after a crash. Today the node runs in a terminal.
 
 ### 3. Result evidence and recovery

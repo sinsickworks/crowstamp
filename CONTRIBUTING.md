@@ -20,6 +20,7 @@ The tests make no network connections beyond this machine and use synthetic text
 ## Reporting a problem
 
 - Say which version (`crowstamp --version`), operating system and Node.js version you used, and what you ran.
+- For connection problems with the 0.2.0 build, include `crowstamp doctor` output. Review the node labels and timestamps before sharing.
 - The output of `crowstamp status` and `crowstamp why <peer> --detail` is meant to be shared: it shows node labels, change IDs and stages, and no message text or addresses.
 - Do not paste pairing codes, offer or answer codes, `changes.jsonl`, `identity.json` or `control.token`. Codes hold your machine's network addresses, and the files hold message text and secrets.
 - Results from two real machines are especially useful, including failures. Say what kind of network each side was on, without addresses.

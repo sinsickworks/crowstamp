@@ -88,10 +88,52 @@ test('order faults: hold a burst, recover on a new link, then bound retries and 
   await waitFor(() => b.peerList()[0].link.paused, { what: 'recovery paused' });
   assert.deepEqual(b.evidence.filter(e => e.kind === 'order-retry').map(e => e.remaining), [2, 1, 0]);
   assert.match(openingNote('sender', b.peerList()[0].link), /crowstamp connect sender/);
+  const [paused] = (await b.diagnose()).peers;
+  assert.equal(paused.state, 'paused');
+  assert.equal(paused.lastFailure.reason, 'order-overflow');
+  assert.equal(paused.nextRetryAt, null);
   const pending = await b.connect('sender');
   await b.accept((await a.accept(pending.code)).code);
   await ready();
   assert.equal(b.orderRetries.has(a.self.id), false);
+  assert.equal((await b.diagnose()).peers[0].state, 'open');
   assert.equal(b.peerList()[0].link.state, 'open');
   assert.equal(b.evidence.some(e => e.kind === 'internal-error'), false);
+
+  await t.test('a lost relay response after delivery leaves the new link open', async () => {
+    const gate = Promise.withResolvers();
+    const pending = [];
+    for (const node of nodes) {
+      const post = node.relay.post.bind(node.relay);
+      node.relay.post = async (...args) => {
+        await post(...args);
+        pending.push(node);
+        await gate.promise;
+        throw new Error('synthetic lost HTTP response');
+      };
+    }
+    const prior = receiver();
+    const latestRetry = () => b.evidence.findLast(e => e.kind === 'reconnect-scheduled');
+    try {
+      prior.close('channel-error');
+      assert.equal(latestRetry().delayMs, 1000, 'manual repair reset the wait');
+      await ready(prior);
+      await waitFor(() => pending.includes(a) && pending.includes(b), { what: 'the relay to accept both posts' });
+    } finally {
+      gate.resolve();
+    }
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(sender()?.state, 'open');
+    assert.equal(receiver()?.state, 'open');
+    const five = await send();
+    await waitFor(() => arrivals().includes(five.id), { what: 'message on the repaired link' });
+    assert.equal((await b.diagnose()).peers[0].nextRetryAt, null);
+
+    receiver().openedAt -= 60_000;
+    receiver().close('channel-error');
+    assert.equal(latestRetry().delayMs, 1000, 'a stable link reset the wait');
+    b.forget('sender');
+    assert.equal(b.recovery.waiting(a.self.id), null);
+    assert.deepEqual((await b.diagnose()).peers, []);
+  });
 });

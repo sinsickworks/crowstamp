@@ -18,17 +18,18 @@ import {
 } from './codes.js';
 import { b64u, open as openSealed, publicOf, randomId, safetyNumber, seal, signBytes, unb64u, verifyBytes } from './identity.js';
 import { ControlError, serveControl } from './ipc.js';
+import { CANCELLED, updateHistory, VERSION } from './doctor.js';
 import { changeFrame, checkpointFrame, syncFrames } from './frames.js';
 import { judge, whyNotApplied } from './judge.js';
 import { Link, stopRtc } from './link.js';
-import { RelayClient, relayUrl } from './relay.js';
+import { Recovery, STABLE_MS } from './recovery.js';
+import { probeRelay, RelayClient, relayUrl } from './relay.js';
 import { CHANGE_ID, KIND, MAX_IDS, MAX_REFS, MAX_TEXT, REASON, SYNC_CHUNK, isGen } from './protocol.js';
 import { Store } from './store.js';
 import { TurnClient } from './turn.js';
 
 const RELAY_OFFER_TTL_MS = 30_000;
 const ORDER_RETRIES = 3;
-const STABLE_MS = 60_000;
 const STAGES = new Set(['arrived', 'read', 'returned', 'applied', 'skipped']);
 const PRESENCE = new Set(['start', 'end', 'inbox']);
 
@@ -58,7 +59,7 @@ export function parseFaults(value) {
 }
 
 const AGENT_METHODS = new Set(['send', 'inbox', 'apply', 'skip', 'checkpoint', 'wait', 'status', 'delivery', 'why']);
-const ADMIN_METHODS = new Set(['invite', 'accept', 'connect', 'forget', 'peers', 'status', 'delivery', 'why', 'stop']);
+const ADMIN_METHODS = new Set(['invite', 'accept', 'connect', 'forget', 'peers', 'status', 'doctor', 'delivery', 'why', 'stop']);
 
 export class CrowstampNode extends EventEmitter {
   constructor(home, { faults = parseFaults(process.env.CROWSTAMP_FAULTS ?? process.env.RAVEN_FAULTS), now = () => Date.now(), helloTimeoutMs, turnFetch } = {}) {
@@ -92,6 +93,7 @@ export class CrowstampNode extends EventEmitter {
     this.peers = new Map(data.peers.map(peer => [peer.id, peer]));
     this.changes = new Map(data.changes.map(change => [change.id, change]));
     this.evidence = [];
+    this.connectionHistory = new Map();
     this.n = 0;
     this.incoming = new Map();
     this.receipts = new Map();
@@ -101,6 +103,7 @@ export class CrowstampNode extends EventEmitter {
     this.links = new Map();
     // After a link order fault, bound automatic attempts from either side.
     this.orderRetries = new Map();
+    this.recovery = new Recovery();
     this.attempts = new Map();
     this.offers = new Map();
     this.invites = new Map();
@@ -148,6 +151,7 @@ export class CrowstampNode extends EventEmitter {
     if (this.stopping || !this.started) return;
     this.stopping = true;
     clearInterval(this.ticker);
+    this.recovery.stop();
     this.relay?.stop();
     for (const waiter of [...this.waiters]) waiter();
     for (const gen of [...this.sessions.keys()]) this.#endSession(gen, 'node-stopped');
@@ -173,6 +177,7 @@ export class CrowstampNode extends EventEmitter {
   #apply(event) {
     this.n = Math.max(this.n, event.n);
     this.evidence.push(event);
+    updateHistory(this.connectionHistory, event);
     const { kind, change } = event;
     const entry = this.incoming.get(change);
     if (kind === 'arrived' && !event.dup && !entry) {
@@ -225,6 +230,7 @@ export class CrowstampNode extends EventEmitter {
       case 'connect': return this.connect(params.peer);
       case 'forget': return this.forget(params.peer);
       case 'peers': return this.peerList();
+      case 'doctor': return this.diagnose();
       case 'stop': setTimeout(() => this.stop(), 10); return { stopping: true };
       case 'status': return this.status(context.session ?? null);
       case 'delivery': return judge(this.#view(), { peer: this.#optionalPeer(params.peer), id: params.id ?? null });
@@ -289,7 +295,7 @@ export class CrowstampNode extends EventEmitter {
         const peer = this.#addPeer(node);
         this.invites.delete(String(decoded.payload.n));
         this.#track(peer, invite.link);
-        invite.link.acceptAnswer(desc);
+        this.#setAnswer(invite.link, desc);
         return { kind: 'paired', peer: peer.label, safety: safetyNumber(this.self.sign, peer.sign) };
       }
       case 'offer': {
@@ -315,7 +321,13 @@ export class CrowstampNode extends EventEmitter {
     const link = this.#newLink(peer, 'offer', OFFER_TTL_MS, turn);
     const n = randomId(12);
     this.offers.set(n, { peerId: peer.id, link, at: this.now(), via: 'manual' });
-    const desc = await link.createOffer();
+    let desc;
+    try {
+      desc = await link.createOffer();
+    } catch {
+      link.close('offer-failed');
+      throw new CodeError('Could not prepare the connection. Try again.');
+    }
     const code = encodeCode(this.identity, { v: 1, k: 'offer', from: this.self.id, to: peer.id, n, at: this.now(), desc });
     return { code, peer: peer.label, expiresInMinutes: OFFER_TTL_MS / 60000, ...this.#turnNote(turn) };
   }
@@ -357,6 +369,7 @@ export class CrowstampNode extends EventEmitter {
   #removePeer(peer) {
     this.peers.delete(peer.id);
     this.orderRetries.delete(peer.id);
+    this.recovery.cancel(peer.id, true);
     this.store.savePeers([...this.peers.values()]);
     this.#record('unpaired', { peer: peer.id });
   }
@@ -398,6 +411,25 @@ export class CrowstampNode extends EventEmitter {
     if (!attempts?.size && this.orderRetries.get(peerId) === 0) return { gen: null, state: 'down', paused: 'frame-order' };
     const waiting = [...(attempts ?? [])].some(attempt => attempt.channelOpen && attempt.state === 'connecting');
     return waiting ? { gen: null, state: 'down', waiting: 'peer-hello' } : { gen: null, state: 'down' };
+  }
+
+  /** An admin snapshot of the running configuration. Never returns the relay URL or peer keys. */
+  async diagnose() {
+    const relay = await probeRelay(this.config.relay);
+    const peers = [...this.peers.values()].map(({ id, label }) => {
+      const link = this.#linkNow(id);
+      const nextRetryAt = this.recovery.waiting(id);
+      const connecting = this.attempts.get(id)?.size || this.preparing.has(id);
+      const state = link.state === 'open' ? 'open' : link.paused ? 'paused' : link.waiting ? 'waiting-for-hello'
+        : connecting ? 'connecting' : nextRetryAt !== null ? 'backoff' : 'down';
+      const past = this.connectionHistory.get(id);
+      return {
+        name: label, state, frameOrder: this.links.has(id) ? Boolean(this.links.get(id).order) : null,
+        lastConnectedAt: past?.lastConnectedAt ?? null, lastFailure: past?.lastFailure ?? null,
+        lastRelayAttemptAt: past?.lastRelayAttemptAt ?? null, nextRetryAt
+      };
+    });
+    return { version: VERSION, node: this.self.label, relay, peers };
   }
 
   #peerSession(peerId) {
@@ -462,6 +494,7 @@ export class CrowstampNode extends EventEmitter {
   }
 
   #track(peer, link) {
+    this.recovery.cancel(peer.id);
     const set = this.attempts.get(peer.id) ?? new Set();
     set.add(link);
     this.attempts.set(peer.id, set);
@@ -500,10 +533,11 @@ export class CrowstampNode extends EventEmitter {
     this.attempts.get(peer.id)?.delete(link);
     link.gen = this.#nextGen(peer.id);
     link.openedAt = this.now();
+    this.recovery.cancel(peer.id, !link.viaRelay);
     if (!link.viaRelay) this.orderRetries.delete(peer.id);
     const previous = this.links.get(peer.id);
     this.links.set(peer.id, link);
-    this.#record('link-open', { peer: peer.id, link: link.gen, ordered: Boolean(link.order) });
+    this.#record('link-open', { peer: peer.id, link: link.gen, ordered: Boolean(link.order), via: link.viaRelay ? 'relay' : 'manual' });
     if (previous && previous !== link) previous.close('superseded');
     for (const other of [...(this.attempts.get(peer.id) ?? [])]) other.close('superseded');
     // Each step runs even if the one before failed: above all, queued changes must always go out again.
@@ -531,9 +565,21 @@ export class CrowstampNode extends EventEmitter {
     });
     if (this.links.get(peer.id) === link) {
       this.links.delete(peer.id);
-      if (this.now() - link.openedAt >= STABLE_MS) this.orderRetries.delete(peer.id);
+      if (this.now() - link.openedAt >= STABLE_MS) {
+        this.orderRetries.delete(peer.id);
+        this.recovery.cancel(peer.id, true);
+      }
       if (failedOrder && this.relay && !this.orderRetries.has(peer.id)) this.orderRetries.set(peer.id, ORDER_RETRIES);
-      if (!this.stopping) setTimeout(() => this.#maintain(peer), 200);
+    }
+    if (CANCELLED.has(reason) || this.stopping || this.peers.get(peer.id) !== peer) return;
+    if (!wasOpen) this.#record('link-failed', { peer: peer.id, reason, via: link.viaRelay ? 'relay' : 'manual' });
+    this.#scheduleRetry(peer);
+  }
+
+  #scheduleRetry(peer) {
+    if (this.#needsLink(peer)) {
+      const retry = this.recovery.schedule(peer.id, this.now(), () => this.#maintain(peer));
+      this.#record('reconnect-scheduled', { peer: peer.id, ...retry });
     }
   }
 
@@ -551,16 +597,18 @@ export class CrowstampNode extends EventEmitter {
 
   #needsLink(peer) {
     if (!this.relay || this.stopping || this.peers.get(peer.id) !== peer || this.links.has(peer.id)) return false;
-    if (this.orderRetries.get(peer.id) === 0) return false;
+    if (this.orderRetries.get(peer.id) === 0 || this.recovery.waiting(peer.id) !== null) return false;
     return ![...(this.attempts.get(peer.id) ?? [])].some(link => link.state === 'connecting');
   }
 
-  #beginRecovery(peer) {
+  #beginRecovery(peer, role) {
     const left = this.orderRetries.get(peer.id);
-    if (left === undefined) return true;
-    if (!left) return false;
-    this.orderRetries.set(peer.id, left - 1);
-    this.#record('order-retry', { peer: peer.id, remaining: left - 1 });
+    if (left === 0) return false;
+    if (left !== undefined) {
+      this.orderRetries.set(peer.id, left - 1);
+      this.#record('order-retry', { peer: peer.id, remaining: left - 1 });
+    }
+    this.#record('reconnect-attempt', { peer: peer.id, role });
     return true;
   }
 
@@ -576,16 +624,42 @@ export class CrowstampNode extends EventEmitter {
       // The peer's own offer may have come in meanwhile.
       if (!this.#needsLink(peer)) return;
     }
-    if (!this.#beginRecovery(peer)) return;
-    const link = this.#newLink(peer, 'offer', RELAY_OFFER_TTL_MS, turn);
-    link.viaRelay = true;
+    if (!this.#beginRecovery(peer, 'offer')) return;
+    const link = this.#relayLink(peer, 'offer', turn);
+    if (!link) return;
     const n = randomId(12);
     this.offers.set(n, { peerId: peer.id, link, at: this.now(), via: 'relay' });
+    let desc;
     try {
-      const desc = await link.createOffer();
-      await this.relay.post(peer.id, this.#sealFor(peer, { v: 1, k: 'offer', from: this.self.id, to: peer.id, n, at: this.now(), desc }));
+      desc = await link.createOffer();
     } catch {
-      link.close('relay-unreachable');
+      link.close('offer-failed');
+      return;
+    }
+    await this.#postSignal(peer, link, { v: 1, k: 'offer', from: this.self.id, to: peer.id, n, at: this.now(), desc });
+  }
+
+  #relayLink(peer, role, turn) {
+    try {
+      const link = this.#newLink(peer, role, RELAY_OFFER_TTL_MS, turn);
+      link.viaRelay = true;
+      return link;
+    } catch {
+      // Construction can fail before there is a link to emit a close event.
+      this.#record('link-failed', { peer: peer.id, reason: 'connection-failed', via: 'relay' });
+      this.#scheduleRetry(peer);
+      return null;
+    }
+  }
+
+  async #postSignal(peer, link, payload) {
+    if (link.state !== 'connecting' || this.stopping) return;
+    try {
+      await this.relay.post(peer.id, this.#sealFor(peer, payload));
+    } catch {
+      // A relay can deliver the blob but lose its HTTP response. By the time
+      // the POST times out, the peers may already have exchanged hellos.
+      if (link.state === 'connecting') link.close('relay-unreachable');
     }
   }
 
@@ -593,19 +667,29 @@ export class CrowstampNode extends EventEmitter {
     if (via === 'relay' && !this.attempts.get(peer.id)?.size && this.orderRetries.get(peer.id) === 0) return null;
     const turn = await this.#turnServers(peer);
     if (via === 'relay') {
+      if (this.stopping || this.peers.get(peer.id) !== peer) return null;
       const mine = [...this.offers.values()].filter(offer => offer.peerId === peer.id && offer.via === 'relay');
+      // Do not compete with a manual attempt or a relay answer already in progress.
+      if ((this.attempts.get(peer.id)?.size ?? 0) > mine.length) return null;
       if (mine.length) {
         // Both sides offered at once: the node with the smaller ID keeps its own offer.
         if (this.self.id < peer.id) return null;
         for (const offer of mine) offer.link.close('glare');
-      } else if (!this.#beginRecovery(peer)) return null;
+      } else if (!this.#beginRecovery(peer, 'answer')) return null;
     }
     // An answer that a person carries has to wait for them; one through the relay arrives at once.
-    const link = this.#newLink(peer, 'answer', via === 'relay' ? RELAY_OFFER_TTL_MS : OFFER_TTL_MS, turn, via === 'manual');
-    link.viaRelay = via === 'relay';
-    const answer = await link.createAnswer(desc);
+    const link = via === 'relay' ? this.#relayLink(peer, 'answer', turn) : this.#newLink(peer, 'answer', OFFER_TTL_MS, turn, true);
+    if (!link) return null;
+    let answer;
+    try {
+      answer = await link.createAnswer(desc);
+    } catch {
+      link.close('answer-failed');
+      if (via === 'relay') return null;
+      throw new CodeError('Could not answer this offer. Ask for a new one.');
+    }
     const reply = { v: 1, k: 'answer', from: this.self.id, to: peer.id, n: randomId(12), re: nonce, at: this.now(), desc: answer };
-    if (via === 'relay') await this.relay.post(peer.id, this.#sealFor(peer, reply));
+    if (via === 'relay') await this.#postSignal(peer, link, reply);
     return reply;
   }
 
@@ -613,7 +697,16 @@ export class CrowstampNode extends EventEmitter {
     const offer = this.offers.get(re);
     if (!offer || offer.peerId !== peer.id || offer.link.state !== 'connecting') return;
     this.offers.delete(re);
-    offer.link.acceptAnswer(desc);
+    this.#setAnswer(offer.link, desc);
+  }
+
+  #setAnswer(link, desc) {
+    try {
+      link.acceptAnswer(desc);
+    } catch {
+      link.close('answer-failed');
+      throw new CodeError('Could not use this answer. Try a new offer.');
+    }
   }
 
   #nonce(nonce) {
