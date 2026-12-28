@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Crowstamp MCP — The message arrived. Did the agent read it?</title>
-<meta name="description" content="Replay a missed handoff between two MCP clients. Follow WebRTC delivery receipts through a session restart and a lost acknowledgment.">
+<meta name="description" content="Replay a missed inbox and a lost receipt between two MCP clients, then run Crowstamp 0.1.5 locally with one npx command.">
 <link rel="icon" type="image/svg+xml" href="./crowstamp.svg">
 <link rel="canonical" href="https://sinsickworks.github.io/crowstamp/">
 <meta name="theme-color" content="#f6f4ed">
@@ -20,7 +20,7 @@
 <link rel="alternate" hreflang="en" href="https://sinsickworks.github.io/crowstamp/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@sinsickworks">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=0.1.5">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -35,7 +35,7 @@
   },
   "about": {
     "@type": "SoftwareSourceCode", "@id": "https://labs.sinsickworks.com/opensource/#crowstamp",
-    "name": "Crowstamp", "alternateName": "Raven MCP",
+    "name": "Crowstamp", "alternateName": "Raven MCP", "version": "0.1.5",
     "author": { "@id": "https://labs.sinsickworks.com/#organization" },
     "codeRepository": "https://github.com/sinsickworks/crowstamp",
     "license": "https://opensource.org/license/mit/"
@@ -49,19 +49,19 @@
 <symbol id="next" viewBox="0 0 24 24"><path d="M2 12h19m-8-8 8 8-8 8"/></symbol>
 <symbol id="reset" viewBox="0 0 24 24"><path d="M3 3v7h7M3.4 10a9 9 0 1 1 .6 6"/></symbol>
 <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3.05 6.25L22 9.3l-5 4.8 1.2 6.9-6.2-3.23L5.8 21 7 14.1 2 9.3l6.95-1.05Z"/></symbol>
-<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h1"/></symbol>
+<symbol id="copy-icon" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h1"/></symbol>
 </defs></svg>
 <div class="page">
 <header>
 <a class="brand" href="./" aria-label="Crowstamp MCP"><img src="./crowstamp.svg" width="49" height="38" alt="">Crowstamp<span>MCP</span></a>
-<nav><button id="lang" type="button">한국어</button><a class="gh" href="https://github.com/sinsickworks/crowstamp"><svg class="icon"><use href="#star"/></svg><span data-i="star">Star on GitHub</span></a></nav>
+<nav><button id="lang" type="button">한국어</button><a class="gh" href="https://github.com/sinsickworks/crowstamp"><svg class="icon" aria-hidden="true"><use href="#star"/></svg><span data-i="star">Star on GitHub</span><span class="short">GitHub</span></a></nav>
 </header>
 <main>
 <section class="hero">
 <div class="intro">
 <div class="eyebrow"><b></b> <span data-i="kicker">AGENT MESSAGE REPLAY</span></div>
 <h1 id="headline">Delivered.<br>Still unread.</h1>
-<p data-i="lead" id="lead">Crowstamp tracks handoffs between AI agents using MCP and WebRTC. Step through a real demo run to see where a request stopped.</p>
+<p id="lead"><span data-i="lead">Crowstamp tracks messages between AI agents over MCP and WebRTC. Follow a real request, one receipt at a time.</span> <a href="#demo" class="jump"><span data-i="jump">Run 0.1.5 locally</span><svg class="icon" aria-hidden="true"><use href="#next"/></svg></a></p>
 <div class="cases" role="group" aria-label="Replay">
 <button type="button" aria-pressed="true" data-case="0"><span>01</span><b data-i="inbox">Missed inbox</b></button>
 <button type="button" aria-pressed="false" data-case="1"><span>02</span><b data-i="lost">Lost receipt</b></button>
@@ -77,7 +77,7 @@
 </div>
 </div>
 <div class="machine">
-<div class="slot"><i></i><i></i><i></i><span>CROWSTAMP &nbsp; / &nbsp; MCP</span><div></div></div>
+<div class="slot"><i></i><i></i><i></i><span>CROWSTAMP &nbsp; / &nbsp; v0.1.5</span><div></div></div>
 <div class="receipt" id="ticket" data-state="fail" aria-live="polite" aria-atomic="true">
 <div class="sliptop"><img src="./crowstamp.svg" alt="" width="72" height="56"><span>CROWSTAMP<br><small data-i="receipt">DELIVERY RECEIPT</small></span>
 <div id="stamp"></div></div>
@@ -89,11 +89,37 @@
 </div>
 </div>
 </section>
+<section class="run" id="demo" aria-labelledby="run-title">
+<div>
+<h2 id="run-title" data-i="try">Run the demo on your machine</h2>
+<p data-i="scope">The browser replays a recording. This command starts two temporary nodes on your machine. They exchange messages over WebRTC using scripted MCP clients. No account or API key is needed.</p>
+<p data-i="result">Session 2 skips its inbox on purpose. Look for three passes at the end.</p>
+</div>
+<div class="setup">
+<div class="codebar"><span>NODE.JS 22+ &nbsp; · &nbsp; NPM</span><button id="copy" type="button"><svg class="icon" aria-hidden="true"><use href="#copy-icon"/></svg><span data-i="copy" aria-live="polite">Copy command</span></button></div>
+<div class="terminal">
+<pre id="commands">npx @sinsickworks/crowstamp@0.1.5 demo</pre>
+<div class="expected"><span data-i="expected">Expected result</span><samp><b>PASS</b> · 0 fail · 3 pass · 0 pending</samp></div>
+</div>
+<div class="run-links">
+<a href="https://www.npmjs.com/package/@sinsickworks/crowstamp/v/0.1.5">npm<svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
+<a id="quickstart" href="https://github.com/sinsickworks/crowstamp#demo"><span data-i="setup">Demo guide</span><svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
+<a href="https://github.com/sinsickworks/crowstamp/blob/main/VERIFICATION.ko.md"><span data-i="verify">Install checks (KO)</span><svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
+</div>
+</div>
+</section>
 <section class="inspect">
 <details id="raw"><summary><span data-i="inspect">Inspect the MCP and CLI output</span><code>why_not_applied</code></summary>
 <h3 class="cmd">MCP &nbsp; / &nbsp; why_not_applied({ peer: "busan" })</h3><pre id="mcp"></pre>
-<h3 class="cmd" id="command"></h3><pre id="cli"></pre><p data-i="calc">The page runs Crowstamp’s own JavaScript judge and CLI formatter on the selected part of the trace. Message bodies and node IDs are omitted.</p>
-<div class="links"><a href="./trace.json" data-i="trace">View the trace</a><a href="https://github.com/sinsickworks/crowstamp/blob/a0b5f08cccddce2c076855aa43c87d459a989f97/src/judge.js" data-i="judge">Read the judge</a></div>
+<h3 class="cmd" id="command"></h3><pre id="cli"></pre><p data-i="calc">The browser runs the 0.1.5 judge and CLI formatter on a recording from a Windows PC. Only events up to the selected step are used. Message bodies and node IDs are omitted.</p>
+<p data-i="limit">An apply receipt records what the receiving agent reported. Crowstamp does not inspect its code changes.</p>
+<div class="links"><a href="./v0.1.5/trace.json" data-i="trace">View the trace</a><a href="https://github.com/sinsickworks/crowstamp/blob/v0.1.5/src/judge.js" data-i="judge">Read the judge</a></div>
+</details>
+<details id="ordering"><summary><span data-i="orderTitle">How 0.1.5 handles out-of-order frames</span><code>crowstamp peers</code></summary>
+<p data-i="order">When both nodes run 0.1.5, they number frames on each connection. If frames arrive out of order, the receiver can hold up to 64 frames totaling at most 2 MiB. If a gap lasts five seconds, the link closes. On reconnect, the sender retries messages with no arrival receipt.</p>
+<ol id="link-checks" hidden></ol>
+<p data-i="distinction">The second case deliberately drops an arrival receipt. Frame order checks stay on across all three links. Run crowstamp peers to check your own connection.</p>
+<div class="links"><a href="https://github.com/sinsickworks/crowstamp/blob/v0.1.5/test/unit/recovery.test.js" data-i="faults">Recovery test</a><a id="order-doc" href="https://github.com/sinsickworks/crowstamp/blob/v0.1.5/CHANGELOG.md" data-i="changes">Release notes</a></div>
 </details>
 <details id="film"><summary><span data-i="watch">Watch both cases in 23 seconds</span><code>00:23 · MP4</code></summary>
 <div class="movie"><video id="clip" playsinline controls muted preload="none" width="1080" height="1080" aria-describedby="recap">
@@ -107,19 +133,10 @@
 <a href="./wsl.html" id="wsl"><span data-i="wsl">One send from Windows, two reads in WSL</span><span aria-hidden="true">↗</span></a>
 <a href="./recovery.html" id="recovery"><span>One completion report, two database writes</span><span aria-hidden="true">↗</span></a>
 </section>
-<section class="run">
-<div><h2 data-i="try">Run it locally</h2><p data-i="scope">The recorded run used two node processes, two scripted MCP clients at a time and a local relay on one Windows PC. The browser replays events. The local demo opens a real WebRTC data channel.</p><p data-i="limit">An apply receipt means the agent reported handling the task. Crowstamp doesn’t inspect the code it wrote.</p></div>
-<div class="setup"><div class="codebar"><span>NODE.JS 22+ &nbsp; · &nbsp; GIT &nbsp; · &nbsp; NPM</span><button id="copy" type="button"><svg class="icon"><use href="#copy"/></svg><span data-i="copy">Copy</span></button></div>
-<pre id="commands">git clone https://github.com/sinsickworks/crowstamp.git
-cd crowstamp
-npm ci
-npm run demo</pre>
-<a class="source" href="https://github.com/sinsickworks/crowstamp"><span data-i="github">Explore the project on GitHub</span><svg class="icon"><use href="#out"/></svg></a>
-</div></section>
 </main>
-<footer><a href="https://labs.sinsickworks.com/opensource/"><img width="19" height="19" src="./studio.svg" alt=""><span data-i="developer">SINSICK LABS</span></a><span><a href="https://github.com/sinsickworks/crowstamp/blob/main/LICENSE">MIT</a> &nbsp; / &nbsp; <a href="https://github.com/sinsickworks/crowstamp/blob/a0b5f08cccddce2c076855aa43c87d459a989f97/scripts/demo.js">TRACE @ a0b5f08</a></span></footer>
+<footer><a href="https://labs.sinsickworks.com/opensource/"><img width="19" height="19" src="./studio.svg" alt=""><span data-i="developer">SINSICK LABS</span></a><span><a href="https://github.com/sinsickworks/crowstamp/blob/main/LICENSE">MIT</a> &nbsp; / &nbsp; <a href="https://github.com/sinsickworks/crowstamp/blob/v0.1.5/src/demo.js">DEMO @ v0.1.5</a></span></footer>
 </div>
 <noscript>JavaScript runs the verdict engine here. You can also <a href="https://github.com/sinsickworks/crowstamp">run the demo from GitHub</a>.</noscript>
-<script type="module" src="./replay.js"></script>
+<script type="module" src="./replay.js?v=0.1.5"></script>
 </body>
 </html>

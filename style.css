@@ -13,7 +13,7 @@ button:not(:disabled):active{transform:translateY(1px)}
 .icon{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
 .page{max-width:1220px;width:90%;margin:auto}
 header,footer,.row,.codebar,.meta,summary{display:flex;align-items:center;justify-content:space-between}
-nav,.brand,.gh,.eyebrow,.cases,.cases button,.controls,.controls button,.sliptop,.source,#copy,footer a{display:flex;align-items:center}
+nav,.brand,.gh,.eyebrow,.cases,.cases button,.controls,.controls button,.sliptop,#copy,footer a{display:flex;align-items:center}
 header{height:82px;border-bottom:1px solid var(--edge)}
 .brand{font:700 29px/1 var(--display);letter-spacing:-.066em;gap:6px}
 .brand img{margin-right:3px;transform:translateY(1px)}
@@ -21,6 +21,7 @@ header{height:82px;border-bottom:1px solid var(--edge)}
 nav{gap:26px;font-size:14px;font-weight:600}
 #lang:hover,#restart:hover,.links a:hover,footer a:hover,summary:hover{color:var(--brick)}
 .gh{background:var(--ink);color:white;gap:9px;padding:12px 18px;border-radius:7px}
+.gh .short{display:none}
 .gh:hover{background:#373935}.gh:hover .icon{fill:#fdc141;color:#fdc141}
 .hero{display:grid;grid-template-columns:1fr 1fr;gap:6%;align-items:center;padding:46px 0}
 .eyebrow,.meta,.codebar,footer{font:500 12px/1.4 var(--mono);letter-spacing:.06em}
@@ -32,6 +33,10 @@ h1 span{color:var(--brick)}
 :lang(ko) h1{font:900 clamp(44px,4.8vw,66px)/1.12 Sinsick,var(--body);letter-spacing:-.038em;margin-left:0}
 #lead,.run p,#explain,.inspect p{color:var(--soft);line-height:1.6}
 #lead{font-size:clamp(16px,1.4vw,19px);max-width:510px;letter-spacing:-.022em}
+.jump{display:inline-flex;align-items:center;gap:4px;color:var(--brick);font-weight:650;white-space:nowrap}
+.jump span{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.jump .icon{width:1em;height:1em;transform:rotate(90deg)}
+.jump:hover,.run-links a:hover,#copy:hover{color:var(--brick);text-decoration:underline;text-underline-offset:4px}
 .cases{margin-top:30px;gap:27px;border-bottom:1px solid #bdbcb4}
 .cases button{white-space:nowrap;gap:9px;padding:0 1px 12px;font-size:16px;letter-spacing:-.02em;color:var(--soft);margin-bottom:-1px;border-bottom:3px solid transparent}
 .cases b{font-weight:600}
@@ -86,8 +91,13 @@ h2{font:700 31px/1.15 var(--display);letter-spacing:-.054em}
 .barcode{background:repeating-linear-gradient(90deg,#242720 0 2px,transparent 2px 4px,#242720 4px 5px,transparent 5px 9px,#242720 9px 13px,transparent 13px 16px,#242720 16px 17px,transparent 17px 18px,#242720 18px 23px,transparent 23px 26px,#242720 26px 28px,transparent 28px 33px);height:21px;width:67%;margin:13px auto 6px}
 @keyframes feed{from{translate:0 -3px;opacity:.84}to{translate:0 0;opacity:1}}
 @media(prefers-reduced-motion:no-preference){.print{animation:feed .3s ease-out}}
-.inspect{border-top:1px solid var(--edge);border-bottom:1px solid var(--edge)}
-#film{border-top:1px solid var(--edge)}
+.inspect,#ordering,#film{border-top:1px solid var(--edge)}
+.inspect p{max-width:78ch}
+.inspect p+p,#ordering p{margin:10px 0}
+#link-checks:not([hidden]){display:flex;flex-wrap:wrap;gap:8px 32px;margin:20px 0;padding:12px 0;border-block:1px dashed var(--edge);list-style:none}
+#link-checks li{display:flex;align-items:center;gap:12px;font:500 13px var(--mono)}
+#link-checks code{color:#006541}
+#link-checks code:before{content:"";display:inline-block;vertical-align:2px;margin-right:6px;width:7px;height:7px;border-radius:50%;background:currentColor}
 #article,#codex,#wsl,#recovery{border-top:1px solid var(--edge);display:flex;align-items:center;justify-content:space-between;gap:18px;padding:19px 0;font-weight:600}
 #article span+span,#codex span+span,#wsl span+span,#recovery span+span{font-size:22px;line-height:1.4}
 #article:hover,#codex:hover,#wsl:hover,#recovery:hover{color:var(--brick)}
@@ -104,15 +114,22 @@ pre,code{font-family:var(--mono)}
 pre{font-size:14px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;margin:0}
 .cmd{font:500 13px var(--mono);color:var(--soft);word-break:normal;margin:5px 0 11px}
 #cli,#mcp{background:#222522;color:#fffdf2;padding:clamp(14px,2vw,26px);border-radius:8px;margin-bottom:20px;font-size:clamp(12px,1.2vw,14px)}
-.links{display:flex;gap:20px;margin:12px 0 25px;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
-.run{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:6%;padding:50px 0}
+.links{display:flex;gap:12px 20px;flex-wrap:wrap;margin:12px 0 25px;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.run{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:6%;padding:42px 0;border-top:1px solid var(--edge)}
 .run p{font-size:15px;max-width:520px;margin-top:12px}
-.setup{border:1px solid var(--edge);background:#fffef7;border-radius:9px;overflow:hidden}
-.codebar{padding:14px 20px;color:#585953;border-bottom:1px solid var(--edge)}
-#copy{gap:6px;letter-spacing:0}#copy .icon{width:14px;height:14px}
-#commands{padding:20px;font-size:13px}
-.source{border-top:1px solid var(--edge);gap:8px;padding:14px 20px;font-size:15px;font-weight:600}
-.source:hover{background:#ebeae2}
+.setup{border:1px solid var(--edge);background:#fffef7;border-radius:10px;overflow:hidden;min-width:0}
+.codebar{padding:3px 20px;color:#585953;gap:4px}
+#copy{gap:6px;letter-spacing:-.01em;min-height:44px;font:600 13px/1.3 var(--body);color:var(--ink)}#copy .icon{width:15px;height:15px}
+.terminal{padding:19px 20px 17px;background:#222522;color:#fffef7}
+#commands{font-size:clamp(13px,1.15vw,16px);line-height:1.5;letter-spacing:-.02em}
+#commands:before{content:"$";color:#ff825f;padding-right:.7em;user-select:none}
+.expected{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:12px;line-height:1.55;color:#c4c6be;margin-top:14px}
+.expected samp{font:500 12px/1.55 var(--mono);letter-spacing:-.02em}
+.expected b{color:#94ecad;font-weight:500}
+.run-links,.run-links a{display:flex;align-items:center}
+.run-links{flex-wrap:wrap;gap:0 22px;padding:3px 20px}
+.run-links a{gap:4px;font-size:13px;font-weight:600;min-height:44px}
+.run-links .icon{width:14px;height:14px}
 footer{border-top:1px solid var(--edge);padding:26px 0;color:#50534c;font-size:11px}
 footer a{display:inline-flex;gap:10px}
 footer a:has([data-i="developer"]){min-height:44px;font:700 14px/1.4 var(--body);letter-spacing:.01em;color:#133a96}
@@ -148,11 +165,21 @@ nav{gap:12px}.brand span{display:none}.brand img{margin-right:1px}.brand{font-si
 .cases{gap:10px}.cases button{font-size:14px;gap:7px;padding-bottom:10px}
 #restart span{display:none}#restart{width:37px;padding:0}#back{width:43px;flex-shrink:0}#go{min-width:0;flex:1;padding:0 14px}.controls button{font-size:14px}
 .receipt[data-state=pending] #stamp{font-size:15px;padding:4px 5px}
-#commands{font-size:12px;padding:14px}#cli{padding:14px;font-size:12px}.codebar{font-size:10px;padding:12px 14px}footer{font-size:9px}
+#commands{font-size:clamp(11px,3.4vw,14px)}#cli{padding:14px;font-size:12px}.codebar{font-size:10px;padding:2px 14px}footer{font-size:9px}
+.terminal{padding:16px 14px}.run-links{padding:2px 14px;justify-content:space-between;gap:0 8px}
+.run-links a,#copy{font-size:12px}.run-links .icon{width:12px}
+.expected{margin-top:10px}.expected samp{font-size:11px}
+#link-checks:not([hidden]){flex-direction:column;gap:10px}
 }
 @media(max-width:355px){.sliptop img{display:none}.receipt{width:84%}.cases button{font-size:13px}.controls button{font-size:13px}#go{padding:0 9px}.gh{font-size:11px}.brand img{width:30px}#lang{font-size:12px}.codebar{font-size:9px}}
+@media(max-width:380px){
+.gh .short{display:inline}.gh [data-i="star"]{display:none}
+.brand{font-size:20px;gap:4px}.brand img{width:30px}nav{gap:10px}
+.terminal{padding-inline:10px}
+}
 
 /* Keep the full name clear of the rotated PENDING stamp. */
 .sliptop span{font-size:15px;letter-spacing:-.025em}
 @media(max-width:1250px){.sliptop span{font-size:13px}.sliptop img{width:33px}}
+@media(min-width:1051px) and (max-width:1120px){.receipt{padding-inline:20px}}
 @media(max-width:400px){.brand span{display:none}}
