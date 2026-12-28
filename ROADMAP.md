@@ -2,7 +2,7 @@
 
 This file separates what Crowstamp does today from what is only planned. Everything under "Planned" is unbuilt unless it says otherwise. The order is the intended order of work, not a schedule, and no item has a date. A version number names the release an item is meant for, not a date.
 
-Last updated for the 0.2.0 development build.
+Last updated for the 0.2.0 release.
 
 ## What stays the same
 
@@ -44,7 +44,7 @@ See the [changelog](CHANGELOG.md).
 - On failure the link closes, records a reason and uses the existing resync and resend on reconnect. The node detecting the fault limits relay recovery to three attempts. A manual connection or a stable link resets that budget. See the [technical notes](TECHNICAL.ko.md) for exact behavior.
 - Tests inject out-of-order, duplicate, delayed and missing frames. They cover both recovery and the retry limit.
 
-## 0.2.0 development build (unreleased)
+## Changes in 0.2.0
 
 - [`crowstamp doctor`](README.md#check-a-connection) checks the local control connection, compares versions, probes the running node's configured relay and shows per-peer history and upcoming retries. Human and JSON reports omit addresses and secrets.
 - Automatic recovery through a relay now waits longer after each failed attempt, up to one minute. The node logs failures before the first hello, retry times and outcomes. Manual recovery still works without a relay.

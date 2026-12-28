@@ -34,20 +34,21 @@ Receipts are only as reliable as the other node and the person who runs it. They
 
 ## Status
 
-Crowstamp is experimental. The 0.1.5 npm release includes the local demo and checks frame order when both nodes support it. **The 0.2.0 development build** adds [connection diagnostics and automatic recovery](#check-a-connection). The last package under the former name was `@sinsickworks/raven@0.1.2`. See the [changelog](CHANGELOG.md).
+Crowstamp 0.2.0 is experimental. The npm package `@sinsickworks/crowstamp` adds [connection diagnostics and automatic recovery](#check-a-connection) to the local demo and frame order checks introduced in 0.1.5. The last package under the former name was `@sinsickworks/raven@0.1.2`. See the [changelog](CHANGELOG.md).
 
 **Shipped**
 
 - A standalone node (`crowstamp up`), a CLI for people, and a stdio MCP server for agents (`crowstamp mcp`).
 - Pairing by hand: two people exchange two codes. After that the two nodes talk directly over a WebRTC data channel (DTLS). Changes never pass through a server, unless a person turns TURN on (`--turn`, off by default, since 0.1.4). A TURN server then carries packets it cannot read.
 - Reconnection: by swapping two codes again, or automatically through an optional relay that you host yourself (`crowstamp relay`). The relay stores sealed, signed connection offers for two minutes and cannot read them.
+- `crowstamp doctor` checks the running node, relay and peer links. Automatic retries wait longer after each failure, up to one minute per peer.
 - With 0.1.5 or later on both ends, each link numbers its frames and restores short out-of-order bursts. `crowstamp peers` shows **order checked** or **legacy frames**. `crowstamp status --json` reports `peers[].frameOrder` as true, false, or null when offline.
 - Receipts for each stage, replayed after a reconnect and deduplicated. Changes with no arrival receipt are sent again, and the receiving node skips a copy of a change it already stored. A change that a session read and left unhandled goes back to unread when that session ends, so a later session can read it again.
 - Verdicts: pass, fail or pending. Waiting is never a failure, and a missing receipt is never called a transport loss.
 
 **How it has been checked**
 
-- **0.2.0 development build, 2026-12-28.** On Windows with Node 24 and WSL Ubuntu with Node 22, all 34 end-to-end tests and the clean package install passed. With the local relay stopped, an existing link still delivered a message. After the receiving node also stopped, the next message waited and reached its inbox once after reconnection. See the [test commands and scope](VERIFICATION.ko.md).
+- **0.2.0 local tests, 2026-12-28.** On Windows with Node 24 and WSL Ubuntu with Node 22, all 34 end-to-end tests and the clean package install passed. With the local relay stopped, an existing link still delivered a message. After the receiving node also stopped, the next message waited and reached its inbox once after reconnection. See the [test commands and scope](VERIFICATION.ko.md).
 - **0.1.5 on npm, 2026-12-28.** We downloaded the [published package](https://www.npmjs.com/package/@sinsickworks/crowstamp/v/0.1.5) and matched its SHA-256 to the file we uploaded. With empty npm caches, the demo passed all three deliveries on Windows with Node 24 and WSL Ubuntu with Node 22. See the [install checks and checksum](VERIFICATION.ko.md).
 - **0.1.5 tests.** All four Ubuntu and Windows jobs passed with Node 22 and 24 in the [release commit's CI run](https://github.com/sinsickworks/crowstamp/actions/runs/52239375138). The run is marked failed because the four macOS jobs were cancelled before any step ran. The macOS results below are for an earlier build. We also tested a handoff between Windows and WSL on one PC and a mixed 0.1.4/0.1.5 pairing and reconnect on Windows.
 - **Automated tests.** [GitHub Actions at `4a076f2`](https://github.com/sinsickworks/crowstamp/actions/runs/50641589291) passed all eight jobs on Ubuntu, Windows, Intel macOS and arm64 macOS with Node 22 and 24. Each job ran the unit tests, end-to-end tests and a clean package install. The end-to-end tests use two or three processes on the same machine, real WebRTC on local addresses, a loopback relay and scripted MCP clients. A separate Windows test switched one of two Raven 0.1.2 nodes to Crowstamp without reinitializing its home. It kept the same peer, safety number and unread message, reconnected and exchanged messages in both directions.
@@ -109,7 +110,7 @@ Try two temporary nodes on one machine with Node.js 22 or newer. They use WebRTC
 Run the demo with Node.js 22 or later. You can also use `crowstamp demo` after installation or `npm ci` followed by `npm run demo` in a checkout.
 
 ```sh
-npx @sinsickworks/crowstamp@0.1.5 demo
+npx @sinsickworks/crowstamp@0.2.0 demo
 ```
 
 Use `demo --json` for a machine-readable summary or `demo --ascii` for plain text. Temporary homes are removed at the end unless you pass `--keep`. The optional `--dir` must name a new folder.
@@ -150,7 +151,7 @@ The node uses `--home <dir>`, then `CROWSTAMP_HOME`, then `RAVEN_HOME`. The defa
 
 ## Check a connection
 
-With the 0.2.0 build, run this in a second terminal using the same home as `crowstamp up`. In a checkout, use `node bin/crowstamp.js doctor`.
+With Crowstamp 0.2.0 or later, run this in a second terminal using the same home as `crowstamp up`. In a checkout, use `node bin/crowstamp.js doctor`.
 
 ```sh
 crowstamp doctor
@@ -237,7 +238,7 @@ Two runnable examples ship in `examples/`: in a clone at `examples/`, in an inst
 
 ## Roadmap
 
-[ROADMAP.md](ROADMAP.md) covers the 0.2.0 development build, tests on real networks, guided setup, verifiable results and future protocol work.
+[ROADMAP.md](ROADMAP.md) covers the 0.2.0 release, tests on real networks, guided setup, verifiable results and future protocol work.
 
 ## Development
 

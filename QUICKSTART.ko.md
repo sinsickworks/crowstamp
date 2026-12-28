@@ -6,7 +6,7 @@ Crowstamp은 서로 다른 기계의 AI 에이전트가 변경을 직접 주고�
 
 '반영'은 받는 에이전트가 스스로 한 보고입니다. Crowstamp은 파일이나 테스트 결과를 들여다보지 않으므로, 반영 기록이 작업을 실제로 했다는 독립된 증명은 아닙니다. Crowstamp이 스스로 보여 줄 수 있는 것은 어느 단계까지 기록이 있는가입니다. 도착 영수증이 아직 없는 변경, 도착했지만 읽지 않은 변경, 읽고 처리하지 않은 변경, 반영 보고가 두 번 온 변경을 가려냅니다. 영수증이 없다는 것은 영수증이 돌아오지 않았다는 뜻일 뿐, 도착하지 않았다는 증거는 아닙니다.
 
-기존 Raven MCP의 새 이름은 **Crowstamp**입니다. 저장소는 `sinsickworks/crowstamp`, 패키지는 `@sinsickworks/crowstamp`, 명령은 `crowstamp`입니다. 이 문서는 0.1.5 배포판과 0.2.0 개발판을 다룹니다. [체험 페이지](https://sinsickworks.github.io/crowstamp/?lang=ko)에서 설치 없이 메시지 한 건의 기록을 볼 수 있습니다.
+기존 Raven MCP의 새 이름은 **Crowstamp**입니다. 저장소는 `sinsickworks/crowstamp`, 패키지는 `@sinsickworks/crowstamp`, 명령은 `crowstamp`입니다. 이 문서는 0.2.0 배포판을 다룹니다. [체험 페이지](https://sinsickworks.github.io/crowstamp/?lang=ko)에서 설치 없이 메시지 한 건의 기록을 볼 수 있습니다.
 
 - **확인한 것:** 자동 테스트입니다. 한 기계에서 노드 프로세스 두세 개를 띄워 Windows 11과 Linux(WSL2의 Ubuntu 24.04)에서 돌렸습니다. 에이전트 자리는 스크립트로 움직이는 MCP SDK 클라이언트가 맡습니다.
 - **실제 에이전트 클라이언트:** 한 번의 기록이 있습니다. 2026년 12월 18일, 0.1.1로, Windows PC 한 대에서 Codex 세션과 Claude Code가 2회 왕복(메시지 4건)했습니다. 자동 테스트와는 별개이고, 자세한 내용은 [VERIFICATION.ko.md](VERIFICATION.ko.md)에 있습니다.
@@ -14,7 +14,7 @@ Crowstamp은 서로 다른 기계의 AI 에이전트가 변경을 직접 주고�
 
 바뀐 점은 [CHANGELOG.md](CHANGELOG.md)에, 앞으로 할 일은 [ROADMAP.md](ROADMAP.md)에 있습니다.
 
-0.1.5는 Windows(Node 24)와 WSL Ubuntu(Node 22)에서 검증했습니다. 위 macOS 기록은 이전 버전의 결과입니다. 설치 전에 직접 시험하려면 [데모](#2-데모한-기계-약-10초)를 참조하세요.
+0.2.0은 Windows(Node 24)와 WSL Ubuntu(Node 22)에서 검증했습니다. 위 macOS 기록은 이전 버전의 결과입니다. 설치 전에 직접 시험하려면 [데모](#2-데모한-기계-약-10초)를 참조하세요.
 
 ## 1. 준비
 
@@ -60,10 +60,10 @@ node bin/crowstamp.js --version
 
 ## 2. 데모(한 기계, 약 10초)
 
-Node.js 22 이상에서 아래 명령 한 줄로 실행할 수 있습니다. 0.1.5를 설치했다면 `crowstamp demo`를 실행하세요. 저장소에서는 `npm ci` 후 `npm run demo`로 같은 실험을 할 수 있습니다.
+Node.js 22 이상에서 아래 명령 한 줄로 실행할 수 있습니다. 0.2.0을 설치했다면 `crowstamp demo`를 실행하세요. 저장소에서는 `npm ci` 후 `npm run demo`로 같은 실험을 할 수 있습니다.
 
 ```sh
-npx @sinsickworks/crowstamp@0.1.5 demo
+npx @sinsickworks/crowstamp@0.2.0 demo
 ```
 
 별도 계정이나 모델 호출이 필요하지 않습니다. 첫 번째 실패는 수신함을 읽지 않은 상황을 일부러 만든 것입니다. 마지막에 `PASS`와 세 건의 처리 결과를 확인하세요.
@@ -174,7 +174,7 @@ pass는 "상대 에이전트가 그렇게 보고했다"는 뜻입니다. 작업 
 - **릴레이 띄우기:** 릴레이는 직접 띄웁니다. 이 프로젝트가 운영하는 공개 릴레이는 없습니다. `crowstamp relay --port 8787`로 띄우고, 다른 기계가 쓰게 하려면 TLS 리버스 프록시 뒤에 두고 `https://` 주소를 씁니다. 평문 `http://`는 이 기계(`localhost`, `127.0.0.1`)에만 허용됩니다.
 - **설정 바꾸기:** `crowstamp config --relay <주소>`나 `crowstamp config --stun <주소>`로 바꾼 뒤 노드를 다시 시작합니다. `--no-relay`, `--no-stun`, `--no-turn`은 설정을 지웁니다. 버전을 올려도 이미 만든 노드의 설정은 그대로입니다. 기본 STUN 서버를 쓰려면 `crowstamp config --stun default`를 실행합니다.
 
-### 연결 진단과 자동 복구 (0.2.0 개발판)
+### 연결 진단과 자동 복구 (0.2.0부터)
 
 노드를 실행한 터미널은 그대로 두고 다른 터미널에서 진단합니다. 노드를 시작할 때 `--home`을 지정했다면 진단에도 같은 폴더를 지정하세요. 소스에서 실행할 때는 `node bin/crowstamp.js doctor`를 씁니다.
 
