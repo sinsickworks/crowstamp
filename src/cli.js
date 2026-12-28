@@ -3,13 +3,16 @@
 // agent starts. Pairing codes are printed only to the person who asked for
 // them and are never written to disk.
 
+import { createReadStream } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { formatDoctor, readDoctor, VERSION } from './doctor.js';
-import { formatReport, formatWhy, linkText, openingNote } from './format.js';
+import { formatReport, formatResult, formatWhy, linkText, openingNote } from './format.js';
 import { connectControl } from './ipc.js';
 import { EXIT } from './judge.js';
-import { DEFAULT_STUN, LABEL, SINCE, STUN_URL } from './protocol.js';
+import { assertNoLeaks } from './privacy.js';
+import { CHANGE_ID, DEFAULT_STUN, LABEL, SINCE, STUN_URL } from './protocol.js';
 import { relayUrl } from './relay.js';
+import { judgeResult, MAX_ATTEMPTS, MAX_OBSERVATION_BYTES, ObservationError, parseObservation, RESULT_KEY } from './result.js';
 import { Store, defaultHome } from './store.js';
 import { TURN_SERVICES } from './turn.js';
 
@@ -46,6 +49,12 @@ Look at deliveries (exit code 0 pass, 1 fail, 2 pending, 3 error):
   crowstamp delivery [--peer <name>] [--id <change>]
   crowstamp why <peer> [--since all|last_link|last_session]
 
+Check one operation that should be committed once (same exit codes):
+  crowstamp result <change> [<change> ...] --operation <key> [--observed <file>|-]
+               [--revision <key>] [--source <name>]
+                                list every change that asked for the operation;
+                                the file says what the receiver's store recorded
+
 Other:
   crowstamp config [--relay <https-url> | --no-relay] [--stun default | --stun <url> ... | --no-stun]
                [--turn bu-ble | --no-turn]
@@ -66,6 +75,11 @@ const OPTIONS = {
   peer: { type: 'string' },
   id: { type: 'string' },
   since: { type: 'string' },
+  // "multiple" so that a second value is refused instead of silently replacing the first.
+  operation: { type: 'string', multiple: true },
+  revision: { type: 'string', multiple: true },
+  source: { type: 'string', multiple: true },
+  observed: { type: 'string', multiple: true },
   host: { type: 'string' },
   port: { type: 'string' },
   json: { type: 'boolean' },
@@ -131,6 +145,26 @@ async function admin(home, method, params) {
   } finally {
     control.close();
   }
+}
+
+const RESULT_USAGE = 'Usage: crowstamp result <change> [<change> ...] --operation <key> [--observed <file>|-] [--revision <key>] [--source <name>] [--json] [--ascii]';
+
+/** Reads the one observation file an operator named. Errors never repeat its path or content. */
+async function readObservation(file) {
+  if (file === '-' && process.stdin.isTTY) throw new UsageError('--observed - reads standard input: pipe the observation into it.');
+  const parts = [];
+  let size = 0;
+  try {
+    for await (const part of file === '-' ? process.stdin : createReadStream(file)) {
+      size += part.length;
+      if (size > MAX_OBSERVATION_BYTES) break;
+      parts.push(part);
+    }
+  } catch (error) {
+    throw new ObservationError(`Could not read the observation${/^[A-Z_]{1,40}$/.test(error.code) ? ` (${error.code})` : ''}.`);
+  }
+  if (size > MAX_OBSERVATION_BYTES) throw new ObservationError('The observation is larger than 1 MiB.');
+  return parseObservation(Buffer.concat(parts));
 }
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -358,6 +392,37 @@ const commands = {
     if (values.json) json(why);
     else print(formatWhy(why, { ascii: values.ascii, detail: values.detail }));
     return EXIT[why.status];
+  },
+
+  async result({ home, values, args }) {
+    const allowed = ['home', 'json', 'ascii', 'operation', 'revision', 'source', 'observed'];
+    const ids = [...new Set(args)];
+    if (!ids.length || Object.keys(values).some(key => !allowed.includes(key))) throw new UsageError(RESULT_USAGE);
+    if (ids.length > MAX_ATTEMPTS || !ids.every(id => CHANGE_ID.test(id))) throw new UsageError(`List 1-${MAX_ATTEMPTS} changes by ID, such as seoul#1.`);
+    const given = (name, pattern, what) => {
+      const [value = null, ...more] = values[name] ?? [];
+      if (more.length) throw new UsageError(`Give --${name} once.`);
+      if (value !== null && pattern && !pattern.test(value)) throw new UsageError(`--${name} takes ${what}.`);
+      return value;
+    };
+    const key = '1-64 letters, digits, ".", "_", ":", "#" or "-"';
+    const operation = given('operation', RESULT_KEY, key);
+    const revision = given('revision', RESULT_KEY, key);
+    const source = given('source', LABEL, 'the short name the observation gives its source');
+    const file = given('observed');
+    if (operation === null) throw new UsageError(`Name the operation as the receiver's store records it.\n${RESULT_USAGE}`);
+    const observation = file === null ? null : await readObservation(file);
+    let facts;
+    try {
+      facts = await admin(home, 'attempts', { ids });
+    } catch (error) {
+      if (error.code !== 'forbidden') throw error;
+      throw new Error('The running node is older than this command. Restart it with "crowstamp stop", then "crowstamp up".');
+    }
+    const report = assertNoLeaks(judgeResult({ ...facts, operation, revision, source, observation }));
+    if (values.json) json(report);
+    else print(formatResult(report, { ascii: values.ascii }));
+    return EXIT[report.status];
   },
 
   async relay({ values }) {

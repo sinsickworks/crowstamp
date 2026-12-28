@@ -33,16 +33,28 @@ async function until(check, what, timeoutMs = 20_000) {
   throw new Error(`timed out waiting for ${what}`);
 }
 
-// Every link this process answers from now on reaches its handlers this late.
-let receiverDelayMs = 0;
+// Keep the answering side on hold until the assertions about the opening link
+// are done. Writing 30 changes to disk can take longer than a fixed delay.
+let receiverGate;
+function holdReceiver(t) {
+  const { promise, resolve } = Promise.withResolvers();
+  receiverGate = promise;
+  const release = () => {
+    if (receiverGate === promise) receiverGate = undefined;
+    resolve();
+  };
+  t.after(release);
+  return release;
+}
+
 const createAnswer = Link.prototype.createAnswer;
 Link.prototype.createAnswer = function (remote) {
-  const delay = receiverDelayMs;
-  if (delay > 0) {
+  const gate = receiverGate;
+  if (gate) {
     const onDataChannel = this.pc.onDataChannel.bind(this.pc);
     Object.defineProperty(this.pc, 'onDataChannel', {
       configurable: true,
-      value: callback => onDataChannel(channel => setTimeout(() => callback(channel), delay))
+      value: callback => onDataChannel(channel => { gate.then(() => callback(channel)); })
     });
   }
   return createAnswer.call(this, remote);
@@ -59,7 +71,7 @@ let mcp;
 async function startNode(label) {
   const store = new Store(path.join(dir, label));
   store.init({ label });
-  return new RavenNode(store.home, { faults: new Set(), helloTimeoutMs: 3_000 }).start();
+  return new RavenNode(store.home, { faults: new Set() }).start();
 }
 
 before(async () => {
@@ -116,8 +128,8 @@ async function reconnect() {
   return attempt;
 }
 
-test('changes sent while a new link waits for the peer\'s hello are kept, then go out by themselves, in order', { timeout: 60_000 }, async () => {
-  receiverDelayMs = 1_000;
+test('changes sent while a new link waits for the peer\'s hello are kept, then go out by themselves, in order', { timeout: 60_000 }, async t => {
+  const release = holdReceiver(t);
   const { code } = await seoul.invite();
   const reply = await busan.accept(code);
   await seoul.accept(reply.code);
@@ -144,7 +156,8 @@ test('changes sent while a new link waits for the peer\'s hello are kept, then g
   assert.deepEqual(stored, ids, 'every body is on disk before anything goes out');
   assert.deepEqual(kinds(seoul, 'sent'), []);
 
-  // Nothing more is called: they go out once busan's hello arrives.
+  // Once busan can say hello, the changes go out without another send.
+  release();
   await until(() => arrivedAtBusan().length >= ids.length, 'every change to arrive at busan');
   assert.deepEqual(arrivedAtBusan(), ids, 'they arrive in the order they were sent');
   const [open] = kinds(seoul, 'link-open');
@@ -155,7 +168,7 @@ test('changes sent while a new link waits for the peer\'s hello are kept, then g
   assert.deepEqual(seoul.peerList()[0].link, { gen: 1, state: 'open' });
 });
 
-test('a peer that does not say hello in time: the link shows as opening, then down; what was queued stays queued, and the next reconnect delivers it', { timeout: 60_000 }, async () => {
+test('a peer that does not say hello in time: the link shows as opening, then down; what was queued stays queued, and the next reconnect delivers it', { timeout: 60_000 }, async t => {
   seoul.links.get(B).close('test-drop');
   await until(() => busan.links.get(S)?.state !== 'open', 'busan to see the link down');
   const kept = await send(31);
@@ -164,7 +177,7 @@ test('a peer that does not say hello in time: the link shows as opening, then do
   assert.deepEqual(seoul.peerList()[0].link, DOWN);
   mcp = await mcpAgent(seoul.home);
 
-  receiverDelayMs = 6_000;
+  const release = holdReceiver(t);
   const opensBefore = kinds(seoul, 'link-open').length;
   const attempt = await reconnect();
   const closed = once(attempt, 'close');
@@ -195,6 +208,7 @@ test('a peer that does not say hello in time: the link shows as opening, then do
 
   const [reason, wasOpen] = await closed;
   assert.deepEqual([reason, wasOpen], ['hello-timeout', false]);
+  release();
   const diagnosis = await cli(['doctor', '--json', '--home', seoul.home]);
   assert.equal(diagnosis.code, EXIT.pending);
   const { peers: [peer], advice } = JSON.parse(diagnosis.stdout);
@@ -224,7 +238,6 @@ test('a peer that does not say hello in time: the link shows as opening, then do
   await until(() => busan.links.get(S)?.state !== 'open'
     && ![...(busan.attempts.get(S) ?? [])].some(link => link.state !== 'closed'), 'busan to drop its side');
 
-  receiverDelayMs = 0;
   await reconnect();
   const link = await until(() => (seoul.links.get(B)?.state === 'open' ? seoul.links.get(B) : null), 'the new link');
   await until(() => [kept.id, mcpSend.data.id, offline.data.id].every(id => arrivedAtBusan().includes(id)), 'the three kept changes to arrive');
@@ -232,16 +245,22 @@ test('a peer that does not say hello in time: the link shows as opening, then do
   assert.deepEqual(seoul.peerList()[0].link, { gen: link.gen, state: 'open' });
 });
 
-test('a reconnect while a link is open: sends use the open link until the new one is open, then the new one', { timeout: 60_000 }, async () => {
+test('a reconnect while a link is open: sends use the open link until the new one is open, then the new one', { timeout: 60_000 }, async t => {
   const old = seoul.links.get(B);
   assert.equal(old.state, 'open');
-  receiverDelayMs = 800;
+  const release = holdReceiver(t);
   const attempt = await reconnect();
   await until(() => attempt.channelOpen && attempt.state === 'connecting', 'the new link to wait for busan\'s hello');
   assert.deepEqual(seoul.peerList()[0].link, { gen: old.gen, state: 'open' }, 'the open link is shown, not the one opening behind it');
   const during = await send(32);
   assert.deepEqual([during.state, during.link], ['sent', old.gen], 'sent on the link that is open');
+  await until(() => seoul.receipts.get(during.id)?.has('arrived'), 'the receipt on the old link');
+  // A delivery receipt itself travels in a frame with a deferred acknowledgement.
+  // Let it finish before busan closes its old channel during the handover.
+  const orders = [old.order, busan.links.get(S).order];
+  await until(() => orders.every(order => order.acked === order.sent), 'both sides to acknowledge the old link');
 
+  release();
   await until(() => seoul.links.get(B) === attempt && attempt.state === 'open', 'the new link to open');
   // Closed here when the new link opened, or a moment earlier by busan, whose side of the new link opened first.
   assert.equal(old.state, 'closed');
@@ -251,6 +270,42 @@ test('a reconnect while a link is open: sends use the open link until the new on
   assert.deepEqual([afterwards.state, afterwards.link], ['sent', attempt.gen]);
   await until(() => [during.id, afterwards.id].every(id => arrivedAtBusan().includes(id)), 'both to arrive');
   for (const id of [during.id, afterwards.id]) assert.equal(arrivedAtBusan().filter(item => item === id).length, 1, `${id} arrived once`);
+});
+
+test('a failed frame acknowledgement during handover leaves each change in the inbox once', { timeout: 60_000 }, async t => {
+  const old = seoul.links.get(B);
+  const orders = [old.order, busan.links.get(S).order];
+  const release = holdReceiver(t);
+  const attempt = await reconnect();
+  await until(() => attempt.channelOpen && attempt.state === 'connecting', 'the replacement to wait for the hello');
+
+  // Finish the previous batch first. Reject only a frame ACK on the old link.
+  // Both the delivery receipts and the replacement link use the real channel.
+  await until(() => orders.every(order => order.acked === order.sent && !order.ack), 'the previous batch to settle');
+  const write = old.order.write;
+  old.order.write = packet => packet[0] === 0 ? false : write(packet);
+  t.after(() => { old.order.write = write; });
+  const during = await send(34);
+  assert.equal(during.link, old.gen);
+  await until(() => old.state === 'closed', 'the failed ACK to close the old link');
+  assert.equal(old.closeReason, 'order-write');
+  release();
+  await until(() => seoul.links.get(B) === attempt && attempt.state === 'open', 'the replacement to open');
+  const after = await send(35);
+  assert.equal(after.link, attempt.gen);
+  const ids = [during.id, after.id];
+  await until(() => ids.every(id => seoul.receipts.get(id)?.has('arrived')), 'both arrival receipts');
+  const reader = await connectControl(busan.home, 'agent');
+  try {
+    // The same two nodes still have the unread changes from the first tests.
+    const { changes } = await reader.call('inbox', { limit: 50 });
+    for (const id of ids) {
+      assert.equal(changes.filter(change => change.id === id).length, 1);
+      assert.equal(arrivedAtBusan().filter(change => change === id).length, 1);
+    }
+  } finally {
+    reader.close();
+  }
 });
 
 test('each side said hello once per link and refused nothing', () => {

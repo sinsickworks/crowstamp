@@ -98,8 +98,8 @@ test('refusals: unknown peers, URLs, paths, extra arguments and oversize text ne
 
 test('an agent connection cannot pair, reconnect, forget a peer, or stop the node', async () => {
   const control = await connectControl(seoul.home, 'agent');
-  for (const method of ['invite', 'accept', 'connect', 'forget', 'peers', 'doctor', 'stop']) {
-    await assert.rejects(control.call(method, { code: 'raven1-x.y', peer: 'busan' }), /not available to agent connections/, method);
+  for (const method of ['invite', 'accept', 'connect', 'forget', 'peers', 'doctor', 'attempts', 'stop']) {
+    await assert.rejects(control.call(method, { code: 'raven1-x.y', peer: 'busan', ids: ['seoul#1'] }), /not available to agent connections/, method);
   }
   control.close();
   assert.equal((await seoul.peer('busan')).link.state, 'open');

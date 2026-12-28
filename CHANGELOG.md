@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.0 (2026-12-29)
+
+### Added
+
+- `crowstamp result <change> ... --operation <key> [--observed <file>|-]` checks one operation that should be committed once. You list every change that asked for it and bring an observation of the receiver's store. The result is `committed-once`, `not-committed`, `committed-more-than-once` or `not-established`, with the exit codes used elsewhere. See [Check a result](README.md#check-a-result) for the file format and its limits.
+  - Two different commits fail at once. No commit or one commit counts only when every listed change has a reported outcome and the window covers them all. Until then the result is pending and names what is missing.
+  - A commit has to carry its own operation, change ID and time. One that does not, or that names a change you did not list, keeps the result pending and is never taken as the second commit. Commits of different revisions are not added up.
+  - Files for another receiver, operation, source or revision are refused without quoting either identifier. Files that contradict themselves are refused too.
+  - The check uses both nodes' log order and clock offsets. An unreliable clock or a bounded replay missing the beginning of the work leaves zero or one commit pending. Two independently recorded commits can still establish a duplicate.
+- `examples/result-restart.js` runs seven cases with two temporary nodes, SQLite and a worker killed between its commit and its report. `examples/observe-sqlite.js` is the reader it uses. Both need Node.js 22.13 or later.
+- The library exports `parseObservation`, `judgeResult` and `formatResult`.
+
+### Unchanged
+
+Delivery verdicts and their output, the wire format, pairing, stored data and the nine MCP tools. `applied` is still the receiving agent's own report. There are no new dependencies.
+
+### Upgrading
+
+Stop the node, keep its home and start it with the new version. `crowstamp result` asks an older running node to be restarted. The other node can stay on its version.
+
 ## 0.2.0 (2026-12-28)
 
 ### Added

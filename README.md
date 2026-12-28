@@ -28,13 +28,13 @@ An agent on one machine sends a change to an agent on another machine. The other
 | read | the receiving node | that node handed the change to an agent session through `inbox` |
 | applied, skipped | the receiving node, when its agent calls `apply` or `skip` | **the receiving agent's own report** |
 
-`applied` means the receiving agent said that it acted on the change. Crowstamp does not look at files, diffs, tests or anything else the agent did, so an `applied` report is not independent proof that the work was done or done correctly. What Crowstamp shows on its own is narrower: which stages have a record. A change has no arrival receipt yet, or it arrived and was not read, or it was read and then left unhandled, or it was reported applied more than once. A missing receipt means only that no receipt has come back. It does not show that the change never arrived.
+`applied` means the receiving agent said that it acted on the change. Crowstamp does not look at files, diffs, tests or anything else the agent did, so an `applied` report is not independent proof that the work was done or done correctly. What Crowstamp shows on its own is narrower: which stages have a record. A change has no arrival receipt yet, or it arrived and was not read, or it was read and then left unhandled, or it was reported applied more than once. A missing receipt means only that no receipt has come back. It does not show that the change never arrived. For work that should be committed once, you can [compare the reports with the receiver's own store](#check-a-result).
 
 Receipts are only as reliable as the other node and the person who runs it. They come over the authenticated link from the paired node, and neither side's log is tamper-evident.
 
 ## Status
 
-Crowstamp 0.2.0 is experimental. The npm package `@sinsickworks/crowstamp` adds [connection diagnostics and automatic recovery](#check-a-connection) to the local demo and frame order checks introduced in 0.1.5. The last package under the former name was `@sinsickworks/raven@0.1.2`. See the [changelog](CHANGELOG.md).
+Crowstamp is experimental. **Crowstamp 0.3.0** adds [result checks](#check-a-result) for work that should be committed once. It also includes the local demo, frame order checks and [connection diagnostics with automatic recovery](#check-a-connection). The last package under the former name was `@sinsickworks/raven@0.1.2`. See the [changelog](CHANGELOG.md).
 
 **Shipped**
 
@@ -48,6 +48,7 @@ Crowstamp 0.2.0 is experimental. The npm package `@sinsickworks/crowstamp` adds 
 
 **How it has been checked**
 
+- **0.3.0 local tests, 2026-12-29.** On Windows with Node 24 and 22 and on WSL Ubuntu with Node 22, all 39 end-to-end tests and an install of the packed build passed. In the restart example, changes that were each reported `applied` once had reached the database zero, one or two times, and `crowstamp result` told them apart. All of this ran on one PC with one clock. See the [test commands and scope](VERIFICATION.ko.md).
 - **0.2.0 local tests, 2026-12-28.** On Windows with Node 24 and WSL Ubuntu with Node 22, all 34 end-to-end tests and the clean package install passed. With the local relay stopped, an existing link still delivered a message. After the receiving node also stopped, the next message waited and reached its inbox once after reconnection. See the [test commands and scope](VERIFICATION.ko.md).
 - **0.1.5 on npm, 2026-12-28.** We downloaded the [published package](https://www.npmjs.com/package/@sinsickworks/crowstamp/v/0.1.5) and matched its SHA-256 to the file we uploaded. With empty npm caches, the demo passed all three deliveries on Windows with Node 24 and WSL Ubuntu with Node 22. See the [install checks and checksum](VERIFICATION.ko.md).
 - **0.1.5 tests.** All four Ubuntu and Windows jobs passed with Node 22 and 24 in the [release commit's CI run](https://github.com/sinsickworks/crowstamp/actions/runs/52239375138). The run is marked failed because the four macOS jobs were cancelled before any step ran. The macOS results below are for an earlier build. We also tested a handoff between Windows and WSL on one PC and a mixed 0.1.4/0.1.5 pairing and reconnect on Windows.
@@ -61,6 +62,7 @@ Crowstamp 0.2.0 is experimental. The npm package `@sinsickworks/crowstamp` adds 
 - A relay on a public host.
 - Manual installation and use on a physical Mac outside CI.
 - Long-running nodes, and LLM agent clients beyond the runs above.
+- Result checks against stores other than SQLite, or between machines whose clocks differ.
 
 Details, dates and the gaps of each version are in [VERIFICATION.ko.md](VERIFICATION.ko.md) (Korean).
 
@@ -110,7 +112,7 @@ Try two temporary nodes on one machine with Node.js 22 or newer. They use WebRTC
 Run the demo with Node.js 22 or later. You can also use `crowstamp demo` after installation or `npm ci` followed by `npm run demo` in a checkout.
 
 ```sh
-npx @sinsickworks/crowstamp@0.2.0 demo
+npx @sinsickworks/crowstamp@0.3.0 demo
 ```
 
 Use `demo --json` for a machine-readable summary or `demo --ascii` for plain text. Temporary homes are removed at the end unless you pass `--keep`. The optional `--dir` must name a new folder.
@@ -170,6 +172,79 @@ When a relay is configured, the node waits 1, 2, 4, 8, 16, 32 and then 60 second
 
 A relay outage can leave existing WebRTC links working. The health check only tests `GET /v1/health`. It does not test authenticated mailboxes, STUN, TURN or the path through a firewall.
 
+## Check a result
+
+`applied` is what the receiving agent said. Since 0.3.0, you can run `crowstamp result` to compare that report with what the receiver's own store recorded. Use it only where one commit is the right answer. Nothing runs it for you.
+
+One report can hide two commits: a worker commits, stops before it reports, and the next session does the work again. Two good deliveries can hide them as well, when a request is sent again as a new change:
+
+```text
+crowstamp · result of invoice-5 on busan
+seoul#5   delivery pass (applied)   commits 1
+seoul#6   delivery pass (applied)   commits 1
+        observation from 2026-12-29T03:00:00.000Z to 2026-12-29T03:20:00.000Z, source given as orders-db
+          · commit 6 for seoul#5
+          · commit 7 for seoul#6
+FAIL · 2 different commits in this observation
+```
+
+The example below makes this happen on your machine, next to the same case with a guard in the transaction. It uses two temporary nodes, an SQLite file and a worker that is killed between its commit and its report. It needs Node.js 22.13 or later.
+
+```sh
+node examples/result-restart.js                                         # in a clone
+node node_modules/@sinsickworks/crowstamp/examples/result-restart.js    # in a project that installed the package
+```
+
+**You say what belongs together.** Name the operation and list every change that asked for it, resends included. Without an observation the command prints the window that one has to cover. In a checkout, use `node bin/crowstamp.js result`.
+
+```sh
+crowstamp result seoul#5 seoul#6 --operation invoice-5
+crowstamp result seoul#5 seoul#6 --operation invoice-5 --observed observed.json
+```
+
+Crowstamp does not guess attempts from message text or references. A change that refers to a listed one is mentioned, not counted. If you forget a resend, the check notices only when a commit names it.
+
+**You bring one observation.** Crowstamp does not connect to the store. A reader of your own looks at it and writes this file (`--observed -` takes it from standard input):
+
+```json
+{
+  "schema": "crowstamp.observation/1",
+  "receiver": "busan",
+  "source": "orders-db",
+  "operation": "invoice-5",
+  "window": { "from": "2026-12-29T03:00:00Z", "to": "2026-12-29T03:20:00Z", "complete": true },
+  "commits": [
+    { "id": "6", "operation": "invoice-5", "attempt": "seoul#5", "at": "2026-12-29T03:12:00Z" },
+    { "id": "7", "operation": "invoice-5", "attempt": "seoul#6", "at": "2026-12-29T03:16:00Z" }
+  ]
+}
+```
+
+| Exit | Result | When |
+| --- | --- | --- |
+| 0 · pass | `committed-once` | One commit. Every listed change has a reported outcome, and the window covers them all. |
+| 1 · fail | `not-committed` | No commit, under the same conditions. |
+| 1 · fail | `committed-more-than-once` | Two or more different commits that name listed changes, even while the window is open. |
+| 2 · pending | `not-established` | Anything less certain. A change has no outcome yet, the window is open, incomplete or too short, or a commit names a change you did not list or lacks its operation, change ID or time. The output says which. |
+| 3 · error | | The file is damaged, contradicts itself, or is about another receiver, operation, source or revision. |
+
+The deliveries keep their own verdicts beside the result. A report tells only whether an attempt is over and never changes the count: `applied` without a commit is no commit, and `skipped` with one is a commit. If every attempt was skipped on purpose, no commit is the right answer and this check does not apply. For scripts, `--json` prints the same as `crowstamp.result/1`, with the window to cover in `required` and everything still open in `unresolved`.
+
+The count is worth as much as the store and its reader:
+
+1. The worker records the operation and the ID of the change it is handling in the same transaction as the effect. A retry that changes nothing records nothing, and nobody merges or deletes those records later.
+2. The reader takes every field of a commit from the stored record, not from its own arguments. It lists all commits of the operation, whichever change they name. A record without an operation or a change ID is listed with `null`.
+3. `id` is the store's own ID for one commit, shared by all records of one transaction. The same commit listed twice counts once.
+4. `from` is when the store started to keep every commit. `to` is taken before the read starts. Both come from the clock that dates the commits. `complete` is true only if nothing in between can be missing.
+
+`examples/observe-sqlite.js` does this for the example's SQLite ledger. For work that is revised, commits can carry a `revision`. `--revision r2` counts only those and says how many it set aside. Commits of different revisions are never added up: without `--revision` they leave the result pending. An observation that covers a single revision names it at the top level. `--source orders-db` refuses a file that gives another source.
+
+**A pass** means this file shows one commit of the operation in one store and window, and every change you listed had reported by then. It cannot confirm that the work is right, rule out a later commit or establish that your list is complete. The file is unsigned and `source` is only a name in it.
+
+**Take a fresh observation after the last report.** The window needs to extend at least two seconds past both ends of the work. Check `required` in the JSON output. A delayed receipt or a change in the offset between the clocks can extend the required end time. If a clock went back without leaving a trace in either log, an old observation can still look complete. A wrong clock on a third machine can also mislead the check.
+
+Crowstamp checks the order of each node's records, including sessions and checkpoints that can reveal a clock change. A backwards step, excessive clock skew or a replay missing the start of the work leaves zero or one commit pending. Two distinct commits in the observation can still establish a duplicate when the clock on that attempt is unreliable. Each must name the operation and a listed change, include its own time and belong to the same revision.
+
 ## Give an agent access
 
 Add Crowstamp to the agent client's MCP servers. This form starts the server with `node`, an absolute path and `--home`, which is how the tests start it:
@@ -205,16 +280,19 @@ process.exitCode = EXIT[why.status];
 control.close();
 ```
 
-Two runnable examples ship in `examples/`: in a clone at `examples/`, in an installed package at `node_modules/@sinsickworks/crowstamp/examples/`.
+Four runnable examples ship in `examples/`: in a clone at `examples/`, in an installed package at `node_modules/@sinsickworks/crowstamp/examples/`.
 
 - `scripted-agent.js --home <node home> [--once]`: a program that acts as the agent.
 - `delivery-gate.js --peer <name> [--home <node home>]`: uses the verdict as an exit code.
+- `result-restart.js [--json]`: the seven cases behind [Check a result](#check-a-result), with real nodes and SQLite.
+- `observe-sqlite.js --db <file> --operation <key>`: the reader that example uses. Copy it and change the queries for your store.
 
-`CrowstampNode`, `createRelay`, `judge` and `whyNotApplied` are exported too.
+`CrowstampNode`, `createRelay`, `judge` and `whyNotApplied` are exported too. So are `parseObservation`, `judgeResult` and `formatResult`. They take the facts that an `admin` connection returns for `control.call('attempts', { ids: ['seoul#5', 'seoul#6'] })`.
 
 ## Security and privacy
 
 - MCP exposes no pairing, relay, STUN or network tools. No tool takes a URL, a path, a host, a command or a code, and all inputs are strict and bounded. Agent connections cannot pair, reconnect, forget a peer or stop the node.
+- `crowstamp result` is for people. There is no MCP tool for it, and an agent connection cannot ask the node for the facts behind it. The CLI reads the observation file, up to 1 MiB, and never sends it to the node. Errors repeat neither its path nor its content.
 - Text from a peer is handed to the agent marked as untrusted data, not as instructions.
 - The CLI and the MCP adapter reach the node over a local control connection: a named pipe on Windows, a Unix socket elsewhere. Both sides prove that they know a token in the node's home without sending it, and the client checks the node first. See [TECHNICAL.ko.md](TECHNICAL.ko.md) for the handshake and its limits.
 - Change bodies are stored only in each node's `changes.jsonl`. The evidence log, state files, CLI output, node logs and MCP results other than `inbox` do not contain message text, network addresses, SDP, ICE candidates, keys or pairing codes. The tests plant synthetic values and look for them in each of these.
@@ -224,7 +302,8 @@ Two runnable examples ship in `examples/`: in a clone at `examples/`, in an inst
 
 ## Current limits
 
-- **Reports, not proof of work.** Crowstamp judges what the receiving agent records with `apply`, `skip` and `checkpoint`. It does not check the agent's actual work.
+- **Reports, not proof of work.** Crowstamp judges what the receiving agent records with `apply`, `skip` and `checkpoint`. It does not check the agent's actual work. `crowstamp result` counts commits in a file you bring and does not look at what they contain.
+- **A result covers one operation, one receiver and one store.** Effects spread over several stores need a check for each. A commit that lands after the reader looked is not counted, even if its record carries an earlier time. A worker that outlives its session can still make one.
 - **Frame order is per link.** With 0.1.5 or later on both nodes, at most 64 future frames and 2 MiB of their encoded data can wait for a gap to close. A gap lasting 5 seconds, an overflow or 20 seconds without acknowledgement progress on outstanding data closes the link. A relay can retry up to three times after an order fault. If `status` shows **retry paused**, or you have no relay, use `crowstamp connect <peer>` and exchange codes. The new link replays history within the limits below and resends changes missing arrival receipts. Older peers keep the previous wire format without these checks.
 - **Little testing between machines.** One run on a home network and one across two networks. Strict NATs, slow networks and long runs are untested.
 - **TURN over UDP only.** `--turn bu-ble` is meant for networks that block direct connections, but it cannot help where UDP is blocked. It has not been tried behind a symmetric NAT.
@@ -238,7 +317,7 @@ Two runnable examples ship in `examples/`: in a clone at `examples/`, in an inst
 
 ## Roadmap
 
-[ROADMAP.md](ROADMAP.md) covers the 0.2.0 release, tests on real networks, guided setup, verifiable results and future protocol work.
+[ROADMAP.md](ROADMAP.md) covers 0.3.0, tests on real networks, guided setup, result references, recovery and future protocol work.
 
 ## Development
 

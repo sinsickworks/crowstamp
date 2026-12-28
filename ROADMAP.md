@@ -2,7 +2,7 @@
 
 This file separates what Crowstamp does today from what is only planned. Everything under "Planned" is unbuilt unless it says otherwise. The order is the intended order of work, not a schedule, and no item has a date. A version number names the release an item is meant for, not a date.
 
-Last updated for the 0.2.0 release.
+Last updated for 0.3.0.
 
 ## What stays the same
 
@@ -23,7 +23,7 @@ These hold for every item below.
 - Verdicts (pass, fail, pending) with causes taken from the other node's own records.
 - Automated tests on one machine, one recorded exchange between two LLM agent clients on one machine, and two runs between two physical machines with Claude Code on both. See the [README](README.md#status) and [VERIFICATION.ko.md](VERIFICATION.ko.md).
 
-See [current limits](README.md#current-limits). The main gap remains that `applied` is the receiving agent's own report. Crowstamp does not check the work behind it.
+See [current limits](README.md#current-limits). `applied` is the receiving agent's own report, and Crowstamp does not check the work behind it. With 0.3.0, you can count commits in an observation that a person brings.
 
 ## Changes in 0.1.3
 
@@ -50,6 +50,12 @@ See the [changelog](CHANGELOG.md).
 - Automatic recovery through a relay now waits longer after each failed attempt, up to one minute. The node logs failures before the first hello, retry times and outcomes. Manual recovery still works without a relay.
 - Local tests cover a relay outage, a failed link, a lost HTTP response after successful signaling and queued delivery after recovery. The real-network tests below remain open.
 
+## Changes in 0.3.0
+
+- [`crowstamp result`](README.md#check-a-result) checks one operation that should be committed once. A person lists the changes that asked for it and brings an observation of the receiver's store. Delivery verdicts, the wire format and the nine MCP tools stay as they are.
+- The observation is a small neutral JSON file. Crowstamp does not connect to a store, and readers for particular stores stay outside the core. One for SQLite ships as an example.
+- Tests cover a rolled-back transaction, a worker killed between its commit and its report, a resend that commits again, both with and without a guard, and windows that do not cover the attempts. They run on one machine with synthetic data.
+
 ## Planned
 
 ### 1. More tests between real machines
@@ -73,7 +79,9 @@ Ideas, with names that may change:
 
 ### 3. Result evidence and recovery
 
-- **Result evidence.** Let an `apply` report carry a reference that the sender can check for itself, such as a commit ID, a file digest or a test run ID. Crowstamp would carry and display the reference. Checking it would still be up to the sender, and Crowstamp would still not inspect the receiver's work.
+- **Result references.** Let an `apply` report carry a reference that the sender can check for itself, such as a commit ID, a file digest or a test run ID. Crowstamp would carry and display the reference. Checking it would still be up to the sender, and Crowstamp would still not inspect the receiver's work.
+- **A window that does not depend on clocks.** `crowstamp result` compares times from two or three machines. The node could hand out a one-time value once every attempt has reported. An observation that carries it was made after those reports, whatever the clocks say.
+- **More than one store or receiver** for one operation. Today each needs its own check.
 - **Recovery.** Clear, tested steps for the bad days: a node's home is lost or damaged, a log has a broken entry, a machine is replaced, or a peer must be paired again without losing its history. This includes compacting the evidence log, which today only grows.
 
 ### 4. Optional private discovery through bu-ble

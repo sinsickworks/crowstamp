@@ -24,6 +24,7 @@ import { judge, whyNotApplied } from './judge.js';
 import { Link, stopRtc } from './link.js';
 import { Recovery, STABLE_MS } from './recovery.js';
 import { probeRelay, RelayClient, relayUrl } from './relay.js';
+import { attemptFacts, MAX_ATTEMPTS } from './result.js';
 import { CHANGE_ID, KIND, MAX_IDS, MAX_REFS, MAX_TEXT, REASON, SYNC_CHUNK, isGen } from './protocol.js';
 import { Store } from './store.js';
 import { TurnClient } from './turn.js';
@@ -59,7 +60,7 @@ export function parseFaults(value) {
 }
 
 const AGENT_METHODS = new Set(['send', 'inbox', 'apply', 'skip', 'checkpoint', 'wait', 'status', 'delivery', 'why']);
-const ADMIN_METHODS = new Set(['invite', 'accept', 'connect', 'forget', 'peers', 'status', 'doctor', 'delivery', 'why', 'stop']);
+const ADMIN_METHODS = new Set(['invite', 'accept', 'connect', 'forget', 'peers', 'status', 'doctor', 'delivery', 'why', 'attempts', 'stop']);
 
 export class CrowstampNode extends EventEmitter {
   constructor(home, { faults = parseFaults(process.env.CROWSTAMP_FAULTS ?? process.env.RAVEN_FAULTS), now = () => Date.now(), helloTimeoutMs, turnFetch } = {}) {
@@ -235,6 +236,7 @@ export class CrowstampNode extends EventEmitter {
       case 'status': return this.status(context.session ?? null);
       case 'delivery': return judge(this.#view(), { peer: this.#optionalPeer(params.peer), id: params.id ?? null });
       case 'why': return whyNotApplied(this.#view(), { peer: this.#peerByLabel(params.peer).id, since: params.since ?? 'all' });
+      case 'attempts': return this.attemptReport(params.ids);
       case 'send': return this.agentSend(context.session, params);
       case 'inbox': return this.agentInbox(context.session, params);
       case 'apply': return this.agentOutcome(context.session, params, 'applied');
@@ -1065,6 +1067,14 @@ export class CrowstampNode extends EventEmitter {
     let count = 0;
     for (const [id, entry] of this.incoming) if (entry.status === 'unread' && this.#fromPaired(id)) count += 1;
     return count;
+  }
+
+  /** For "crowstamp result": what is known here about the changes an operator lists. Reads only. */
+  attemptReport(list) {
+    if (!Array.isArray(list) || !list.length || list.length > MAX_ATTEMPTS || !list.every(id => typeof id === 'string' && CHANGE_ID.test(id))) {
+      throw new ControlError('invalid', `List 1-${MAX_ATTEMPTS} IDs of changes this node sent.`);
+    }
+    return attemptFacts(this.#view(), [...new Set(list)]);
   }
 
   status(session = null) {

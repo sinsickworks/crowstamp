@@ -6,7 +6,7 @@ Crowstamp은 서로 다른 기계의 AI 에이전트가 변경을 직접 주고�
 
 '반영'은 받는 에이전트가 스스로 한 보고입니다. Crowstamp은 파일이나 테스트 결과를 들여다보지 않으므로, 반영 기록이 작업을 실제로 했다는 독립된 증명은 아닙니다. Crowstamp이 스스로 보여 줄 수 있는 것은 어느 단계까지 기록이 있는가입니다. 도착 영수증이 아직 없는 변경, 도착했지만 읽지 않은 변경, 읽고 처리하지 않은 변경, 반영 보고가 두 번 온 변경을 가려냅니다. 영수증이 없다는 것은 영수증이 돌아오지 않았다는 뜻일 뿐, 도착하지 않았다는 증거는 아닙니다.
 
-기존 Raven MCP의 새 이름은 **Crowstamp**입니다. 저장소는 `sinsickworks/crowstamp`, 패키지는 `@sinsickworks/crowstamp`, 명령은 `crowstamp`입니다. 이 문서는 0.2.0 배포판을 다룹니다. [체험 페이지](https://sinsickworks.github.io/crowstamp/?lang=ko)에서 설치 없이 메시지 한 건의 기록을 볼 수 있습니다.
+기존 Raven MCP의 새 이름은 **Crowstamp**입니다. 저장소는 `sinsickworks/crowstamp`, 패키지는 `@sinsickworks/crowstamp`, 명령은 `crowstamp`입니다. 이 문서는 0.3.0을 기준으로 합니다. [체험 페이지](https://sinsickworks.github.io/crowstamp/?lang=ko)에서 설치 없이 메시지 한 건의 기록을 볼 수 있습니다.
 
 - **확인한 것:** 자동 테스트입니다. 한 기계에서 노드 프로세스 두세 개를 띄워 Windows 11과 Linux(WSL2의 Ubuntu 24.04)에서 돌렸습니다. 에이전트 자리는 스크립트로 움직이는 MCP SDK 클라이언트가 맡습니다.
 - **실제 에이전트 클라이언트:** 한 번의 기록이 있습니다. 2026년 12월 18일, 0.1.1로, Windows PC 한 대에서 Codex 세션과 Claude Code가 2회 왕복(메시지 4건)했습니다. 자동 테스트와는 별개이고, 자세한 내용은 [VERIFICATION.ko.md](VERIFICATION.ko.md)에 있습니다.
@@ -14,7 +14,7 @@ Crowstamp은 서로 다른 기계의 AI 에이전트가 변경을 직접 주고�
 
 바뀐 점은 [CHANGELOG.md](CHANGELOG.md)에, 앞으로 할 일은 [ROADMAP.md](ROADMAP.md)에 있습니다.
 
-0.2.0은 Windows(Node 24)와 WSL Ubuntu(Node 22)에서 검증했습니다. 위 macOS 기록은 이전 버전의 결과입니다. 설치 전에 직접 시험하려면 [데모](#2-데모한-기계-약-10초)를 참조하세요.
+0.3.0은 Windows(Node 22와 24)와 WSL Ubuntu(Node 22)에서 검증했습니다. 위 macOS 기록은 이전 버전의 결과입니다. 설치 전에 직접 시험하려면 [데모](#2-데모한-기계-약-10초)를 참조하세요.
 
 ## 1. 준비
 
@@ -60,10 +60,10 @@ node bin/crowstamp.js --version
 
 ## 2. 데모(한 기계, 약 10초)
 
-Node.js 22 이상에서 아래 명령 한 줄로 실행할 수 있습니다. 0.2.0을 설치했다면 `crowstamp demo`를 실행하세요. 저장소에서는 `npm ci` 후 `npm run demo`로 같은 실험을 할 수 있습니다.
+Node.js 22 이상에서 아래 명령 한 줄로 실행할 수 있습니다. 0.3.0을 설치했다면 `crowstamp demo`를 실행하세요. 저장소에서는 `npm ci` 후 `npm run demo`로 같은 실험을 할 수 있습니다.
 
 ```sh
-npx @sinsickworks/crowstamp@0.2.0 demo
+npx @sinsickworks/crowstamp@0.3.0 demo
 ```
 
 별도 계정이나 모델 호출이 필요하지 않습니다. 첫 번째 실패는 수신함을 읽지 않은 상황을 일부러 만든 것입니다. 마지막에 `PASS`와 세 건의 처리 결과를 확인하세요.
@@ -163,9 +163,41 @@ crowstamp why busan [--since last_link]  # 한 상대에 대해 반영되지 않
 | fail | 상대 에이전트의 확인 지점에 읽지 않음 또는 처리하지 않음으로 남았거나, 반영했다는 보고가 두 번 왔습니다. |
 | pending | 아직 증거가 부족합니다. 시간이 지나도 실패로 바꾸지 않습니다. 반영 보고는 왔는데 그 앞의 읽음 기록이 없는 경우도 여기에 듭니다. |
 
-pass는 "상대 에이전트가 그렇게 보고했다"는 뜻입니다. 작업 결과가 맞는지는 Crowstamp이 판단하지 않습니다.
+pass는 "상대 에이전트가 그렇게 보고했다"는 뜻입니다. 작업 결과가 맞는지는 Crowstamp이 판단하지 않습니다. 한 번만 저장돼야 하는 작업이 실제로 몇 번 저장됐는지는 아래 [결과 확인](#결과-확인)으로 볼 수 있습니다.
 
 원인은 상대 노드가 보낸 기록이 뒷받침할 때만 붙습니다. 예: "1번 세션은 받은편지함을 읽었는데 2번 세션은 읽지 않았다". 도착 영수증이 없다는 사실만으로 "전송 실패"라고 하지 않습니다.
+
+### 결과 확인
+
+에이전트가 반영을 한 번 보고해도 실제 저장은 0번일 수도, 2번일 수도 있습니다. 저장한 직후 보고하기 전에 멈추면 다음 세션이 같은 일을 다시 하기 때문입니다. 같은 요청을 새 변경으로 다시 보내면 전달은 둘 다 pass인데 저장은 두 번 될 수 있습니다. `crowstamp result`는 받는 쪽 저장소를 관측한 파일과 대조해 이런 경우를 가려냅니다.
+
+먼저 예제로 볼 수 있습니다. 임시 노드 두 개와 SQLite 파일을 만들고, 저장과 보고 사이에 작업자를 강제로 종료합니다. 중복을 막은 경우와 막지 않은 경우를 나란히 보여 줍니다. Node.js 22.13 이상이 필요합니다.
+
+```sh
+node examples/result-restart.js                                         # 저장소에서
+node node_modules/@sinsickworks/crowstamp/examples/result-restart.js    # 패키지를 설치한 프로젝트에서
+```
+
+직접 쓸 때는 작업 이름과, 그 작업을 요청한 변경을 다시 보낸 것까지 **모두** 적습니다. 소스에서 실행할 때는 `node bin/crowstamp.js result`를 씁니다.
+
+```sh
+crowstamp result seoul#5 seoul#6 --operation invoice-5                             # 어느 기간을 관측해야 하는지 표시
+crowstamp result seoul#5 seoul#6 --operation invoice-5 --observed observed.json    # 관측 파일과 대조
+```
+
+| 결과 | 뜻 |
+| --- | --- |
+| `committed-once` (종료 코드 0) | 저장이 1건입니다. 적은 변경이 모두 결과를 보고했고, 관측 기간이 그 전체를 덮습니다. |
+| `not-committed` (1) | 같은 조건에서 저장이 0건입니다. |
+| `committed-more-than-once` (1) | 적은 변경의 서로 다른 저장이 2건 이상입니다. 관측이 끝나지 않았어도 확정합니다. |
+| `not-established` (2) | 아직 단정할 수 없습니다. 보고가 남은 변경, 짧거나 끝나지 않은 관측 기간, 어느 변경의 것인지 모르는 저장 등 이유를 함께 표시합니다. |
+| 오류 (3) | 파일이 손상됐거나 앞뒤가 맞지 않거나, 수신자·작업·원본·리비전이 다릅니다. |
+
+- **한 번 저장되는 것이 정답인 작업에만 쓰세요.** 모두 일부러 건너뛰어 0건이 맞는 작업에는 맞지 않습니다.
+- **관측 파일은 직접 준비합니다.** Crowstamp은 저장소에 접속하지 않습니다. `examples/observe-sqlite.js`를 복사해 쓰는 저장소에 맞게 고치세요. 형식과 규칙은 [README](README.md#check-a-result)와 [TECHNICAL.ko.md](TECHNICAL.ko.md)에 있습니다.
+- **마지막 보고를 받은 뒤 새로 관측하세요.** `--json`의 `required.to`가 가리키는 시각까지 기다린 뒤 파일을 만듭니다. 시계가 뒤로 갔는데 두 노드의 기록에 흔적이 없으면 이전 파일도 최신 기록처럼 보일 수 있습니다. `pending`이면 먼저 `unresolved`의 이유와 저장소의 실제 기록을 확인하세요. 재전송하면 중복될 수 있습니다.
+- **작업자가 할 일이 있습니다.** 작업 이름과 처리 중인 변경 ID를 결과와 같은 트랜잭션에 기록해야 합니다.
+- **통과의 뜻은 좁습니다.** 이 파일이 관측한 저장소와 기간에 저장이 1건 있었다는 뜻입니다. 작업이 옳다거나, 나중에 다시 저장되지 않는다거나, 빠뜨린 변경이 없다는 뜻은 아닙니다.
 
 ## 5. 다시 연결하기
 
@@ -206,8 +238,10 @@ import { connectControl, EXIT } from '@sinsickworks/crowstamp';
 
 - `scripted-agent.js --home <노드 폴더> [--once]`: 언어 모델이 아닌 프로그램이 에이전트 역할을 합니다.
 - `delivery-gate.js --peer <상대> [--home <노드 폴더>]`: 판정을 종료 코드로 돌려주어 스크립트의 관문으로 씁니다.
+- `result-restart.js [--json]`는 실제 노드 두 개와 SQLite로 [결과 확인](#결과-확인)의 일곱 가지 경우를 실행합니다.
+- `observe-sqlite.js --db <파일> --operation <작업>`은 위 예제가 쓰는 관측기입니다.
 
-`CrowstampNode`, `createRelay`, `judge`, `whyNotApplied`도 가져다 쓸 수 있습니다.
+`CrowstampNode`, `createRelay`, `judge`, `whyNotApplied`도 가져다 쓸 수 있습니다. 0.3.0부터 `parseObservation`, `judgeResult`, `formatResult`도 제공합니다.
 
 ## 7. 문제 해결
 

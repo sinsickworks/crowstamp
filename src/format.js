@@ -143,6 +143,75 @@ export function formatWhy(why, { ascii = false, detail = false } = {}) {
   return lines.join('\n');
 }
 
+const SHOWN = 10;
+
+function unresolvedText(item, report) {
+  switch (item.code) {
+    case 'attempt-open': return `${item.change} has no reported outcome yet, so it may still commit`;
+    case 'attempt-time-missing': return `this node has no complete times for ${item.change}`;
+    case 'clock-went-back': return `a clock went back before or during ${item.change}, so the observation window cannot be checked`;
+    case 'clocks-disagree': return `the clocks of ${report.node} and ${report.receiver} were more than a minute apart for ${item.change}`;
+    case 'no-observation': return 'no observation: pass one with --observed <file>';
+    case 'window-starts-late': return 'the observation starts too late';
+    case 'window-open': return 'the observation has not ended';
+    case 'window-incomplete': return 'the observation says that commits may be missing from it';
+    case 'window-ends-early': return 'the observation ends too early';
+    case 'window-ends-in-future': return 'the observation ends in the future';
+    case 'commit-not-attributable': return `${item.count} commit(s) lack the operation, change ID, time or revision that the store should have recorded`;
+    case 'commit-of-unlisted-attempt': return `${item.count} commit(s) name ${item.change}, which is not listed; add it if it was another attempt`;
+    case 'commit-time-impossible': return `commit ${item.commit} is dated before ${item.change} was sent, or in the future`;
+    case 'several-revisions': return 'the commits do not all carry the same revision, so they are not added up; name one with --revision';
+    default: return item.code;
+  }
+}
+
+function resultNoteText(note) {
+  switch (note.code) {
+    case 'other-revision': return `${note.count} commit(s) of another revision are not counted`;
+    case 'all-skipped': return 'every attempt was skipped; if no commit is what you expect, this check does not apply';
+    case 'unlisted-reference': return `${note.change} refers to a listed change; if it was another attempt, list it too`;
+    default: return note.code;
+  }
+}
+
+function commitText({ id, attempt, revision, sightings }, report) {
+  const more = [];
+  if (revision !== null && report.revision === null) more.push(`revision ${revision}`);
+  if (sightings > 1) more.push(`seen ${sightings} times`);
+  return `commit ${id} for ${attempt}${more.length ? ` (${more.join(', ')})` : ''}`;
+}
+
+/** The result of one operation. Each delivery keeps its own verdict beside it. */
+export function formatResult(report, { ascii = false } = {}) {
+  const g = ascii ? ASCII : UNICODE;
+  const some = (items, text) => [...items.slice(0, SHOWN).map(text), ...(items.length > SHOWN ? [`and ${items.length - SHOWN} more`] : [])];
+  const { commits, observed, required } = report;
+  const lines = [`crowstamp ${g.dot} result of ${report.operation}${report.revision ? ` (revision ${report.revision})` : ''} on ${report.receiver}`];
+  for (const { id, delivery, commits: count } of report.attempts) {
+    lines.push(`${id}   delivery ${delivery.status} (${delivery.verdict})${count === null ? '' : `   commits ${count}`}`);
+  }
+  if (observed) {
+    // The source is the file's own word for what it looked at, not a checked identity.
+    lines.push(`${PAD}observation from ${observed.from} ${observed.to ? `to ${observed.to}` : 'on, not ended'}, source given as ${observed.source}`);
+    for (const text of some(commits, commit => commitText(commit, report))) lines.push(`${PAD}  ${g.bullet} ${text}`);
+  }
+  if (report.status === 'pending') {
+    for (const text of some(report.unresolved, item => unresolvedText(item, report))) lines.push(`${PAD}${g.wait} ${text}`);
+    if (report.unresolved.some(item => item.code === 'no-observation' || item.code.startsWith('window-')) && required.from) {
+      lines.push(`${PAD}  it has to cover ${required.from} to ${required.to ?? 'the last report'}`);
+    }
+  }
+  for (const text of some(report.notes, resultNoteText)) lines.push(`${PAD}note: ${text}`);
+  const said = {
+    'committed-once': 'one commit in this observation',
+    'not-committed': 'no commit in this observation',
+    'committed-more-than-once': `${commits.length} different commits in this observation`,
+    'not-established': 'not established'
+  }[report.verdict];
+  lines.push(`${report.status.toUpperCase()} ${g.dot} ${said}`);
+  return lines.join('\n');
+}
+
 export function formatInbox(result) {
   if (!result.changes.length) {
     const open = result.stillOpen.length ? ` Still open from earlier in this session: ${result.stillOpen.join(', ')}.` : '';
