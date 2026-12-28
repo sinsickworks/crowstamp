@@ -14,6 +14,8 @@ export const MAX_TEXT = 8000;
 export const MAX_REFS = 16;
 // A frame is one data channel message: JSON of at most this many characters.
 export const MAX_FRAME = 64 * 1024;
+// Space for [sequence,body] even at the largest safe sequence number.
+export const MAX_BODY = MAX_FRAME - `[${Number.MAX_SAFE_INTEGER},]`.length;
 // The most items under one key of a sync frame, and the most change IDs in one checkpoint list.
 export const SYNC_CHUNK = 200;
 export const MAX_IDS = 2000;

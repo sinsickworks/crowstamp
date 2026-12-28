@@ -20,7 +20,7 @@ let node = null;
 try {
   const [packed] = JSON.parse(execSync(`npm pack --json --pack-destination "${work}"`, { cwd: root, encoding: 'utf8' }));
   const files = packed.files.map(file => file.path);
-  for (const needed of ['package.json', 'bin/crowstamp.js', 'bin/raven.js', 'src/index.js', 'README.md', 'CHANGELOG.md', 'LICENSE']) {
+  for (const needed of ['package.json', 'bin/crowstamp.js', 'bin/raven.js', 'src/index.js', 'src/demo.js', 'src/cluster.js', 'src/order.js', 'README.md', 'CHANGELOG.md', 'LICENSE']) {
     assert.ok(files.includes(needed), `${needed} is missing from the package`);
   }
   for (const file of files) {
@@ -36,6 +36,17 @@ try {
   // The command, through the shim npm installs for it.
   assert.equal(execSync('npx --no-install crowstamp --version', { cwd: project, encoding: 'utf8' }).trim(), pkg.version);
   console.log(`crowstamp --version: ${pkg.version}`);
+
+  const demo = JSON.parse(execSync('npx --no-install crowstamp demo --json', {
+    cwd: project, encoding: 'utf8', timeout: 120_000
+  }));
+  assert.equal(demo.ok, true);
+  assert.equal(demo.status, 'pass');
+  assert.equal(demo.frameOrder, true);
+  assert.equal(demo.deliveries[1].before.verdict, 'unread-at-checkpoint');
+  assert.equal(demo.deliveries[2].after.counts.duplicatesSkipped, 1);
+  assert.equal(demo.changesGivenAfterResend, 1);
+  console.log('installed demo: missed inbox recovered and resend deduplicated');
 
   // The library, by its package name.
   const wanted = ['connectControl', 'CrowstampNode', 'RavenNode', 'createCrowstampServer', 'createRavenServer', 'serveCrowstamp', 'serveRaven', 'createRelay', 'judge', 'whyNotApplied', 'EXIT'];

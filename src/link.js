@@ -14,6 +14,7 @@ import { randomBytes } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { PeerConnection, cleanup, initLogger } from 'node-datachannel';
 import { selfSigned } from './cert.js';
+import { FrameOrder } from './order.js';
 import { MAX_FRAME, isGen } from './protocol.js';
 
 export { MAX_FRAME };
@@ -71,7 +72,7 @@ export function isHello(frame) {
  * and port, so that the answer the other person holds stays good.
  */
 export class Link extends EventEmitter {
-  constructor({ gen, iceServers = [], connectTimeoutMs = 20000, helloTimeoutMs = HELLO_TIMEOUT_MS, hello = () => ({ t: 'hello' }), patient = false }) {
+  constructor({ gen, iceServers = [], connectTimeoutMs = 20000, helloTimeoutMs = HELLO_TIMEOUT_MS, hello = () => ({ t: 'hello', order: 1 }), patient = false }) {
     super();
     startRtc();
     this.gen = gen;
@@ -164,7 +165,7 @@ export class Link extends EventEmitter {
     if (this.state !== 'open') return false;
     // The link says hello itself, once. A second one would be refused by the other side.
     if (frame?.t === 'hello') throw Object.assign(new Error('the link sends its own hello'), { code: 'hello-from-caller' });
-    return this.#write(frame);
+    return this.order ? this.order.send(frame) : this.#write(frame);
   }
 
   close(reason = 'closed') {
@@ -174,6 +175,7 @@ export class Link extends EventEmitter {
     this.closeReason = reason;
     clearTimeout(this.timer);
     clearTimeout(this.patient?.timer);
+    this.order?.close();
     this.patient = null;
     this.early = [];
     this.earlyChars = 0;
@@ -235,7 +237,9 @@ export class Link extends EventEmitter {
     clearTimeout(this.timer);
     let said = false;
     try {
-      said = this.#write(this.makeHello());
+      const hello = this.makeHello();
+      this.supportsOrder = hello.order === 1;
+      said = this.#write(hello);
     } catch {
       said = false;
     }
@@ -269,9 +273,12 @@ export class Link extends EventEmitter {
       }
     }
     if (this.state === 'open') {
-      if (bad) return this.emit('bad-frame', bad);
-      if (frame?.t === 'hello') return this.emit('bad-frame', 'duplicate-hello');
-      return this.emit('frame', frame);
+      if (bad) {
+        this.emit('bad-frame', bad);
+        if (this.order) this.close('order-invalid');
+        return;
+      }
+      return this.#receive(frame, Buffer.byteLength(text));
     }
     if (bad) {
       if (this.channelOpen) this.emit('bad-frame', bad);
@@ -283,8 +290,14 @@ export class Link extends EventEmitter {
       this.close('early-frames-overflow');
       return;
     }
-    this.early.push({ frame, size: text.length });
+    this.early.push({ frame, size: text.length, bytes: Buffer.byteLength(text) });
     this.earlyChars += text.length;
+  }
+
+  #receive(frame, bytes) {
+    if (frame?.t === 'hello') return this.emit('bad-frame', 'duplicate-hello');
+    if (this.order) this.order.receive(frame, bytes);
+    else this.emit('frame', frame);
   }
 
   #hello(frame) {
@@ -297,15 +310,21 @@ export class Link extends EventEmitter {
     this.state = 'open';
     clearTimeout(this.timer);
     this.peerHello = frame;
+    if (this.supportsOrder && frame.order === 1) {
+      this.order = new FrameOrder({
+        write: packet => this.#write(packet),
+        deliver: body => this.emit('frame', body),
+        fail: reason => this.close(reason)
+      });
+    }
     const held = this.early;
     this.early = [];
     this.earlyChars = 0;
     this.emit('open', frame);
-    // Then what came in before the hello, in the order it came.
-    for (const { frame: item } of held) {
+    // Frames that overtook the hello must go through the same ordering check.
+    for (const { frame: item, bytes } of held) {
       if (this.state !== 'open') return;
-      if (item?.t === 'hello') this.emit('bad-frame', 'duplicate-hello');
-      else this.emit('frame', item);
+      this.#receive(item, bytes);
     }
   }
 

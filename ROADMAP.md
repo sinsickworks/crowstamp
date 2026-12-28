@@ -2,7 +2,7 @@
 
 This file separates what Crowstamp does today from what is only planned. Everything under "Planned" is unbuilt unless it says otherwise. The order is the intended order of work, not a schedule, and no item has a date. A version number names the release an item is meant for, not a date.
 
-Last updated for Crowstamp 0.1.4.
+Last updated for the 0.1.5 release candidate.
 
 ## What stays the same
 
@@ -37,19 +37,14 @@ What 0.1.x does not do is listed in the [README](README.md#limits-of-01). The mo
 
 See the [changelog](CHANGELOG.md).
 
+## Changes in 0.1.5
+
+- Run the same two-node demonstration through `crowstamp demo` or `npm run demo`. The packaged CLI includes the MCP client it needs.
+- Each direction of a link between two 0.1.5 nodes numbers frames independently. Reordering is limited to 64 positions, 2 MiB of buffered JSON and five seconds. A cumulative acknowledgement also catches a stalled final frame. Older peers use their original wire format.
+- On failure the link closes, records a reason and uses the existing resync and resend on reconnect. The node detecting the fault limits relay recovery to three attempts. A manual connection or a stable link resets that budget. See the [technical notes](TECHNICAL.ko.md) for exact behavior.
+- Tests inject out-of-order, duplicate, delayed and missing frames. They cover both recovery and the retry limit.
+
 ## Planned
-
-### 0.1.5: a sequence number on each link, a bounded reordering buffer, and bounded recovery
-
-Planned, not started, and nothing of it is in 0.1.4. Since 0.1.3 a node is kept from sending on a new link before the other node is ready. It does not check the order of frames on a link that is already open, and the cause of the reordering seen in 0.1.2 is read from the library's source, not proven. The proposal:
-
-- **Sequence:** each side numbers the frames it sends on a link, starting again on every new link, and the receiving side checks the number.
-- **Reordering buffer:** a frame that arrives ahead of its turn is held in a buffer with fixed limits on the number of frames and on their total size, and the held frames are handed on in sequence once the missing ones arrive. A burst that only comes out of order is then delivered in order without dropping the link.
-- **Recovery only when that is not enough:** if a gap stays open past a time limit, or the buffer would go over its limits, the node records it as evidence and closes the link. The resend and sync that exist today then repair it on the next link, which the relay or a person makes as now. A node retries this a limited number of times, so a link that keeps failing cannot loop.
-- **Compatibility:** nodes up to 0.1.4 do not number frames. With them a link works as in 0.1.4.
-- **Tests:** tests that reorder, delay and drop frames on purpose. They must fail whenever a frame reaches the node out of sequence, a gap goes unnoticed, or the buffer grows past its limits.
-
-The limits and the time limit are not chosen yet.
 
 ### 0.2.0: `crowstamp doctor` and automatic recovery
 

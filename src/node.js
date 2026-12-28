@@ -27,6 +27,8 @@ import { Store } from './store.js';
 import { TurnClient } from './turn.js';
 
 const RELAY_OFFER_TTL_MS = 30_000;
+const ORDER_RETRIES = 3;
+const STABLE_MS = 60_000;
 const STAGES = new Set(['arrived', 'read', 'returned', 'applied', 'skipped']);
 const PRESENCE = new Set(['start', 'end', 'inbox']);
 
@@ -97,6 +99,8 @@ export class CrowstampNode extends EventEmitter {
     for (const event of data.evidence) this.#apply(event);
 
     this.links = new Map();
+    // After a link order fault, bound automatic attempts from either side.
+    this.orderRetries = new Map();
     this.attempts = new Map();
     this.offers = new Map();
     this.invites = new Map();
@@ -352,6 +356,7 @@ export class CrowstampNode extends EventEmitter {
 
   #removePeer(peer) {
     this.peers.delete(peer.id);
+    this.orderRetries.delete(peer.id);
     this.store.savePeers([...this.peers.values()]);
     this.#record('unpaired', { peer: peer.id });
   }
@@ -371,6 +376,7 @@ export class CrowstampNode extends EventEmitter {
     return [...this.peers.values()].map(peer => ({
       name: peer.label,
       link: this.#linkNow(peer.id),
+      frameOrder: this.links.has(peer.id) ? Boolean(this.links.get(peer.id).order) : null,
       safety: safetyNumber(this.self.sign, peer.sign),
       session: this.#peerSession(peer.id)
     }));
@@ -388,7 +394,9 @@ export class CrowstampNode extends EventEmitter {
   #linkNow(peerId) {
     const link = this.links.get(peerId);
     if (link) return { gen: link.gen, state: link.state };
-    const waiting = [...(this.attempts.get(peerId) ?? [])].some(attempt => attempt.channelOpen && attempt.state === 'connecting');
+    const attempts = this.attempts.get(peerId);
+    if (!attempts?.size && this.orderRetries.get(peerId) === 0) return { gen: null, state: 'down', paused: 'frame-order' };
+    const waiting = [...(attempts ?? [])].some(attempt => attempt.channelOpen && attempt.state === 'connecting');
     return waiting ? { gen: null, state: 'down', waiting: 'peer-hello' } : { gen: null, state: 'down' };
   }
 
@@ -444,7 +452,7 @@ export class CrowstampNode extends EventEmitter {
   /** What this node tells a peer on every new link: its latest agent session and whether one is active. */
   #hello() {
     const latest = Math.max(0, ...this.sessions.keys());
-    return { t: 'hello', session: latest || this.state.sessionGen || null, active: this.sessions.size > 0, at: this.now() };
+    return { t: 'hello', order: 1, session: latest || this.state.sessionGen || null, active: this.sessions.size > 0, at: this.now() };
   }
 
   #newLink(peer, role, timeoutMs, turn = [], patient = false) {
@@ -491,9 +499,11 @@ export class CrowstampNode extends EventEmitter {
     if (this.stopping) return link.close('node-stopped');
     this.attempts.get(peer.id)?.delete(link);
     link.gen = this.#nextGen(peer.id);
+    link.openedAt = this.now();
+    if (!link.viaRelay) this.orderRetries.delete(peer.id);
     const previous = this.links.get(peer.id);
     this.links.set(peer.id, link);
-    this.#record('link-open', { peer: peer.id, link: link.gen });
+    this.#record('link-open', { peer: peer.id, link: link.gen, ordered: Boolean(link.order) });
     if (previous && previous !== link) previous.close('superseded');
     for (const other of [...(this.attempts.get(peer.id) ?? [])]) other.close('superseded');
     // Each step runs even if the one before failed: above all, queued changes must always go out again.
@@ -514,9 +524,15 @@ export class CrowstampNode extends EventEmitter {
   #onClose(peer, link, reason, wasOpen) {
     this.attempts.get(peer.id)?.delete(link);
     for (const [nonce, offer] of this.offers) if (offer.link === link) this.offers.delete(nonce);
-    if (wasOpen) this.#record('link-closed', { peer: peer.id, link: link.gen, reason });
+    const failedOrder = reason.startsWith('order-');
+    if (wasOpen) this.#record('link-closed', {
+      peer: peer.id, link: link.gen, reason,
+      ...(failedOrder && link.order ? { expected: link.order.next, sent: link.order.sent, acked: link.order.acked } : {})
+    });
     if (this.links.get(peer.id) === link) {
       this.links.delete(peer.id);
+      if (this.now() - link.openedAt >= STABLE_MS) this.orderRetries.delete(peer.id);
+      if (failedOrder && this.relay && !this.orderRetries.has(peer.id)) this.orderRetries.set(peer.id, ORDER_RETRIES);
       if (!this.stopping) setTimeout(() => this.#maintain(peer), 200);
     }
   }
@@ -534,8 +550,18 @@ export class CrowstampNode extends EventEmitter {
   }
 
   #needsLink(peer) {
-    if (!this.relay || this.stopping || !this.peers.has(peer.id) || this.links.get(peer.id)?.state === 'open') return false;
+    if (!this.relay || this.stopping || this.peers.get(peer.id) !== peer || this.links.has(peer.id)) return false;
+    if (this.orderRetries.get(peer.id) === 0) return false;
     return ![...(this.attempts.get(peer.id) ?? [])].some(link => link.state === 'connecting');
+  }
+
+  #beginRecovery(peer) {
+    const left = this.orderRetries.get(peer.id);
+    if (left === undefined) return true;
+    if (!left) return false;
+    this.orderRetries.set(peer.id, left - 1);
+    this.#record('order-retry', { peer: peer.id, remaining: left - 1 });
+    return true;
   }
 
   async #offerViaRelay(peer) {
@@ -550,7 +576,9 @@ export class CrowstampNode extends EventEmitter {
       // The peer's own offer may have come in meanwhile.
       if (!this.#needsLink(peer)) return;
     }
+    if (!this.#beginRecovery(peer)) return;
     const link = this.#newLink(peer, 'offer', RELAY_OFFER_TTL_MS, turn);
+    link.viaRelay = true;
     const n = randomId(12);
     this.offers.set(n, { peerId: peer.id, link, at: this.now(), via: 'relay' });
     try {
@@ -562,6 +590,7 @@ export class CrowstampNode extends EventEmitter {
   }
 
   async #answerOffer(peer, nonce, desc, via) {
+    if (via === 'relay' && !this.attempts.get(peer.id)?.size && this.orderRetries.get(peer.id) === 0) return null;
     const turn = await this.#turnServers(peer);
     if (via === 'relay') {
       const mine = [...this.offers.values()].filter(offer => offer.peerId === peer.id && offer.via === 'relay');
@@ -569,10 +598,11 @@ export class CrowstampNode extends EventEmitter {
         // Both sides offered at once: the node with the smaller ID keeps its own offer.
         if (this.self.id < peer.id) return null;
         for (const offer of mine) offer.link.close('glare');
-      }
+      } else if (!this.#beginRecovery(peer)) return null;
     }
     // An answer that a person carries has to wait for them; one through the relay arrives at once.
     const link = this.#newLink(peer, 'answer', via === 'relay' ? RELAY_OFFER_TTL_MS : OFFER_TTL_MS, turn, via === 'manual');
+    link.viaRelay = via === 'relay';
     const answer = await link.createAnswer(desc);
     const reply = { v: 1, k: 'answer', from: this.self.id, to: peer.id, n: randomId(12), re: nonce, at: this.now(), desc: answer };
     if (via === 'relay') await this.relay.post(peer.id, this.#sealFor(peer, reply));

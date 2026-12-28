@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.5 (unreleased)
+
+### Added
+
+- `crowstamp demo` runs two temporary local nodes and scripted MCP clients from the installed package. It demonstrates an unread handoff, recovery and a lost receipt. The MCP client is now a runtime dependency.
+- Two 0.1.5 peers negotiate per-link frame numbers and cumulative acknowledgements. Reordered data waits up to five seconds within a 64-frame, 2 MiB window. A stalled final frame is detected even if the link goes quiet.
+- Order faults close the affected link and record the reason. The next link syncs receipts and resends unconfirmed changes. After three automatic recovery attempts, use `crowstamp connect <peer>` if retries pause.
+- `peers` and `status` show whether frame order is checked. A peer running 0.1.4 or earlier keeps the legacy format. Pairing, stored data and the nine MCP tools remain compatible.
+
+### Upgrading
+
+Stop the node before replacing the package, keep the same home and start it again. Restart MCP clients. Update both peers to enable order checks. A link acknowledgement does not verify work performed by an agent.
+
 ## 0.1.4 (2026-12-24)
 
 ### Fixed

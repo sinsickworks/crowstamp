@@ -68,11 +68,12 @@ test('a message the data channel queues counts as sent, and every one arrives in
   const a = new Link({ gen: 1 });
   const b = new Link({ gen: 1 });
   try {
-    const opened = once(a, 'open');
+    const opened = Promise.all([once(a, 'open'), once(b, 'open')]);
     await join(a, b);
     const got = [];
     b.on('frame', frame => got.push(frame.i));
     await opened;
+    assert.ok(a.order && b.order, 'both peers support per-link sequence checks');
     await burst(a, got);
   } finally {
     a.close('test-done');
@@ -176,6 +177,11 @@ test('frames a 0.1.2 peer sends before or right after its hello are handed over 
     assert.deepEqual(seen.map(([kind, value]) => (kind === 'frame' ? value.i : kind === 'open' ? `open:${value.session}` : kind)),
       ['channel-open', 'open:3', 0, 1, 2, 3, 4]);
     assert.equal(a.peerHello.session, 3);
+    assert.equal(a.order, undefined);
+    assert.equal(b.order, undefined);
+    const legacy = once(b, 'frame');
+    assert.equal(a.send({ t: 'test', i: 6 }), true);
+    assert.deepEqual(await legacy, [{ t: 'test', i: 6 }]);
     assert.equal(a.early.length, 0, 'nothing is left held');
   } finally {
     a.close('test-done');

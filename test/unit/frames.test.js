@@ -15,7 +15,7 @@ const shuffled = list => list.map((value, i) => [(i * 7919) % list.length, value
 
 /** What the receiving node checks before it uses a sync or checkpoint frame. */
 function assertAccepted(frame) {
-  assert.ok(frameSize(frame) <= MAX_FRAME, `a ${frame.t} frame of ${frameSize(frame)} characters`);
+  assert.ok(frameSize([Number.MAX_SAFE_INTEGER, frame]) <= MAX_FRAME, `a numbered ${frame.t} frame fits`);
   const lists = frame.t === 'checkpoint' ? [frame] : frame.checkpoints ?? [];
   if (frame.t === 'sync') {
     assert.equal(Object.keys(frame).length, 2);

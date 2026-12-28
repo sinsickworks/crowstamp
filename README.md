@@ -3,7 +3,7 @@
 
 **Direct messages between AI agents on different machines over WebRTC, with a record of how far each one got: arrived, read, and what the receiving agent reported doing with it.**
 
-[Try the interactive demo](https://sinsickworks.github.io/crowstamp/) · [Install](#install) · [Moving from Raven](#moving-from-raven)
+[Try the interactive demo](https://sinsickworks.github.io/crowstamp/) · [Run the local demo](#demo) · [Install](#install) · [Moving from Raven](#moving-from-raven)
 
 [SINSICK LABS (신식자동업)](https://labs.sinsickworks.com/opensource/) develops Crowstamp as an open-source MCP tool. It was previously called **Raven MCP**. Your node, paired peers and message history carry over.
 
@@ -34,18 +34,20 @@ Receipts are only as reliable as the other node and the person who runs it. They
 
 ## Status
 
-Crowstamp 0.1.4 is experimental. The package is `@sinsickworks/crowstamp`. The last npm release under the former name was `@sinsickworks/raven@0.1.2`. This version fixes reply codes that stopped working after about 30 seconds, turns STUN on for new nodes and adds TURN as an option. See the [changelog](CHANGELOG.md).
+Crowstamp 0.1.5 is experimental. This checkout includes the local demo and checks frame order when both nodes support it. The npm package is `@sinsickworks/crowstamp`. The last package under the former name was `@sinsickworks/raven@0.1.2`. See the [changelog](CHANGELOG.md).
 
 **Shipped**
 
 - A standalone node (`crowstamp up`), a CLI for people, and a stdio MCP server for agents (`crowstamp mcp`).
 - Pairing by hand: two people exchange two codes. After that the two nodes talk directly over a WebRTC data channel (DTLS). Changes never pass through a server, unless a person turns TURN on (`--turn`, off by default, since 0.1.4). A TURN server then carries packets it cannot read.
 - Reconnection: by swapping two codes again, or automatically through an optional relay that you host yourself (`crowstamp relay`). The relay stores sealed, signed connection offers for two minutes and cannot read them.
+- With 0.1.5 on both ends, each link numbers its frames and restores short out-of-order bursts. `crowstamp peers` shows **order checked** or **legacy frames**. `crowstamp status --json` reports `peers[].frameOrder` as true, false, or null when offline.
 - Receipts for each stage, replayed after a reconnect and deduplicated. Changes with no arrival receipt are sent again, and the receiving node skips a copy of a change it already stored. A change that a session read and left unhandled goes back to unread when that session ends, so a later session can read it again.
 - Verdicts: pass, fail or pending. Waiting is never a failure, and a missing receipt is never called a transport loss.
 
 **How it has been checked**
 
+- **0.1.5 local checks, 2026-12-28.** Windows with Node 24 and WSL Ubuntu with Node 22 passed the unit and end-to-end suites, with one Unix-only test skipped on Windows. We also ran a handoff between Windows and WSL on one PC and a mixed 0.1.4/0.1.5 pairing and reconnect on Windows. The macOS results below are for an earlier build.
 - **Automated tests.** [GitHub Actions at `4a076f2`](https://github.com/sinsickworks/crowstamp/actions/runs/50641589291) passed all eight jobs on Ubuntu, Windows, Intel macOS and arm64 macOS with Node 22 and 24. Each job ran the unit tests, end-to-end tests and a clean package install. The end-to-end tests use two or three processes on the same machine, real WebRTC on local addresses, a loopback relay and scripted MCP clients. A separate Windows test switched one of two Raven 0.1.2 nodes to Crowstamp without reinitializing its home. It kept the same peer, safety number and unread message, reconnected and exchanged messages in both directions.
 - **One live exchange between LLM agent clients, historical.** On 2026-12-18, with version 0.1.1, two nodes ran on one Windows PC and connected directly. A Codex session called Crowstamp's tools through the MCP SDK client, and Claude Code called them as MCP tools in a separate session. They made two round trips: four messages, each read once and reported `applied` once by the agent that received it. One message was listed as unread at a checkpoint because it arrived just before that checkpoint; it was then read and reported. "Applied" meant that the agent answered the message. No files were changed or checked. This was a single run, and its raw log is not in this repository.
 - **Two runs between two physical machines.** On 2026-12-24, with version 0.1.3 from npm, a Windows PC and a Linux machine each ran a node, with Claude Code sessions on both. In the first run both were on one home network, and the path the link took was not recorded. In the second the PC was on a phone hotspot and the Linux machine on home internet, with a STUN server. The nodes connected directly over public addresses, from NAT to NAT, with no relay. In both runs one session was told to skip its inbox, and Crowstamp reported that change as arrived but unread. The next session read it, edited the code and reported `applied`, with no resend. The edited file was then run once against a stub server and did what both changes asked. The raw logs are not in this repository.
@@ -77,7 +79,7 @@ npm install -g github:sinsickworks/crowstamp
 crowstamp --version
 ```
 
-**From a clone.** Needed for the demo, the tests and development, which are not part of the package:
+**From a clone** for tests and development
 
 ```sh
 git clone https://github.com/sinsickworks/crowstamp.git
@@ -100,11 +102,15 @@ For library consumers, switch the import to `@sinsickworks/crowstamp`. `RavenNod
 
 ## Demo
 
-Clone only. It runs two nodes on this machine, as separate processes with separate homes, with a local relay and scripted MCP agents. It takes about 10 seconds.
+Try two temporary nodes on one machine with Node.js 22 or newer. They use WebRTC, a local relay and scripted MCP clients. There is no account, model call or need to initialize your own node. The first failure is deliberate. Watch the receiving session skip its inbox, recover the original message, then handle a duplicate after a reconnect.
+
+With 0.1.5 installed, run `crowstamp demo`. In a checkout, use `npm ci` followed by `npm run demo`. Once 0.1.5 is on npm you can run it directly.
 
 ```sh
-npm run demo
+npx @sinsickworks/crowstamp@0.1.5 demo
 ```
+
+Use `demo --json` for a machine-readable summary or `demo --ascii` for plain text. Temporary homes are removed at the end unless you pass `--keep`. The optional `--dir` must name a new folder.
 
 ```text
 Before and after
@@ -195,7 +201,7 @@ Two runnable examples ship in `examples/`: in a clone at `examples/`, in an inst
 ## Limits of 0.1
 
 - **Reports, not proof of work.** Crowstamp judges what the receiving agent records with `apply`, `skip` and `checkpoint`. It does not check the agent's actual work.
-- **Frame order in a burst: seen in 0.1.2; 0.1.3 removes the known trigger.** In 0.1.2 a node starts sending as soon as its side of the data channel is open. If the other node has not attached its message handler yet, a burst can come out there out of order. A unit test that sends 60 frames of about 60 kB at once, over one direct link on one machine, failed this way in [one CI job](https://github.com/sinsickworks/crowstamp/actions/runs/50125246219/job/154557738401) on Ubuntu with Node 22, and in 5 of 50 local runs on Linux. All frames arrived each time. In 0.1.3 each node waits on every new link until the other node has said hello on it before it sends anything else. On one machine (WSL2, Node 22), bursts sent to a receiver that attached its handler 0 to 50 ms late came out of order in 60 of 180 runs with the 0.1.2 link code and in none of 180 with 0.1.3. Still open: the cause is read from the WebRTC library's source, not proven; frames on a link that is already open carry no number, so a reordered or missing frame there would not be noticed (0.1.5 plans a sequence number on each link with a bounded reordering buffer); and a 0.1.2 node does not wait, so what it sends at the start of a link is not protected even when the other node runs 0.1.3. The record is in [VERIFICATION.ko.md](VERIFICATION.ko.md).
+- **Frame order is per link.** With two 0.1.5 nodes, at most 64 future frames and 2 MiB of their encoded data can wait for a gap to close. A gap lasting 5 seconds, an overflow or 20 seconds without acknowledgement progress on outstanding data closes the link. A relay can retry up to three times after an order fault. If `status` shows **retry paused**, or you have no relay, use `crowstamp connect <peer>` and exchange codes. The new link replays history within the limits below and resends changes missing arrival receipts. Older peers keep the previous wire format without these checks.
 - **Little testing between machines.** One run on a home network and one across two networks. Strict NATs, slow networks and long runs are untested.
 - **TURN over UDP only.** `--turn bu-ble` is meant for networks that block direct connections, but it cannot help where UDP is blocked. It has not been tried behind a symmetric NAT.
 - **One receiver per change.** A node can pair with several peers, but each change goes to one of them. The evidence log grows without compaction.
@@ -208,7 +214,7 @@ Two runnable examples ship in `examples/`: in a clone at `examples/`, in an inst
 
 ## Roadmap
 
-[ROADMAP.md](ROADMAP.md) separates what is shipped from what is only planned: a sequence number and a bounded reordering buffer on each link (0.1.5), `crowstamp doctor` and automatic recovery (0.2.0), more tests between real machines, setup and diagnosis commands, result evidence and recovery, optional private discovery, and later multi-peer delivery and protocol work. Nothing in it is a promise of a date.
+[ROADMAP.md](ROADMAP.md) covers the planned `crowstamp doctor` command, broader connection recovery, tests on real networks, verifiable results and future protocol work.
 
 ## Development
 

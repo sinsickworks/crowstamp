@@ -4,7 +4,7 @@
 // message (MAX_FRAME, measured as Link.send measures it) and within what a
 // receiving node accepts (SYNC_CHUNK items per key, MAX_IDS per list).
 
-import { MAX_FRAME, MAX_IDS, SYNC_CHUNK } from './protocol.js';
+import { MAX_BODY, MAX_IDS, SYNC_CHUNK } from './protocol.js';
 
 // How much of its history a node replays in a sync.
 const SYNC_KEEP = { sessions: 400, receipts: 2000, checkpoints: 50 };
@@ -19,14 +19,14 @@ const seqOf = id => Number(id.slice(id.lastIndexOf('#') + 1));
  * checkpoint evidence, so their senders see them as pending.
  */
 function fitLists(unread, unhandled, wrap) {
-  if (unread.length <= MAX_IDS && unhandled.length <= MAX_IDS && frameSize(wrap(unread, unhandled)) <= MAX_FRAME) return [unread, unhandled];
+  if (unread.length <= MAX_IDS && unhandled.length <= MAX_IDS && frameSize(wrap(unread, unhandled)) <= MAX_BODY) return [unread, unhandled];
   const open = [...unread.map(id => [seqOf(id), id, 0]), ...unhandled.map(id => [seqOf(id), id, 1])].sort((a, b) => a[0] - b[0]);
   const lists = [[], []];
   let size = frameSize(wrap([], []));
   for (const [, id, which] of open) {
     const list = lists[which];
     const cost = JSON.stringify(id).length + (list.length ? 1 : 0);
-    if (list.length >= MAX_IDS || size + cost > MAX_FRAME) break;
+    if (list.length >= MAX_IDS || size + cost > MAX_BODY) break;
     list.push(id);
     size += cost;
   }
@@ -52,8 +52,8 @@ function pack(key, items) {
   let size = empty;
   for (const item of items) {
     const cost = frameSize(item);
-    if (empty + cost > MAX_FRAME) continue;
-    if (chunk.length && (chunk.length >= SYNC_CHUNK || size + 1 + cost > MAX_FRAME)) {
+    if (empty + cost > MAX_BODY) continue;
+    if (chunk.length && (chunk.length >= SYNC_CHUNK || size + 1 + cost > MAX_BODY)) {
       frames.push({ t: 'sync', [key]: chunk });
       chunk = [];
       size = empty;

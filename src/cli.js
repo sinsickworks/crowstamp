@@ -19,6 +19,9 @@ const VERSION = require('../package.json').version;
 const HELP = `crowstamp ${VERSION} - exchange messages between AI agents over WebRTC.
 Track arrival, inbox reads and the outcomes reported by the receiving agent.
 
+Try locally (two temporary nodes, scripted MCP clients, no account):
+  crowstamp demo [--ascii] [--json] [--keep] [--dir <new-folder>]
+
 Set up and run a node (one per person and machine):
   crowstamp init --label <name> [--relay <https-url>] [--stun <stun:host:port> | --no-stun]
              [--turn bu-ble]    STUN is on by default; TURN is off
@@ -73,6 +76,14 @@ const OPTIONS = {
   wait: { type: 'string' },
   help: { type: 'boolean', short: 'h' },
   version: { type: 'boolean', short: 'v' }
+};
+
+const DEMO_OPTIONS = {
+  dir: { type: 'string' },
+  keep: { type: 'boolean' },
+  ascii: OPTIONS.ascii,
+  json: OPTIONS.json,
+  help: OPTIONS.help
 };
 
 class UsageError extends Error {}
@@ -139,6 +150,12 @@ async function waitForLink(home, peer, seconds, after = 0) {
 }
 
 const commands = {
+  async demo({ values, args }) {
+    if (args.length) throw new UsageError('Usage: crowstamp demo [--ascii] [--json] [--keep] [--dir <new-folder>]');
+    const { runDemo } = await import('./demo.js');
+    return runDemo(values);
+  },
+
   async init({ home, values }) {
     if (!values.label || !LABEL.test(values.label)) throw new UsageError('Give the node a name: --label <name> (lowercase letters, digits, dashes).');
     const store = new Store(home);
@@ -291,7 +308,7 @@ const commands = {
     if (!peers.length) print('No peers yet. Pair with "crowstamp invite" or "crowstamp accept".');
     for (const peer of peers) {
       const session = peer.session ? `agent session ${peer.session.gen}${peer.session.active ? ' active' : ''}` : 'no agent session seen';
-      print(`${peer.name.padEnd(16)} ${linkText(peer.link).padEnd(14)} ${session.padEnd(26)} safety ${peer.safety}`);
+      print(`${peer.name.padEnd(16)} ${linkText(peer.link, peer.frameOrder).padEnd(28)} ${session.padEnd(26)} safety ${peer.safety}`);
     }
     for (const peer of peers) {
       const note = openingNote(peer.name, peer.link);
@@ -304,7 +321,7 @@ const commands = {
     const status = await admin(home, 'status');
     if (values.json) return json(status);
     print(`crowstamp · ${status.node}   relay ${status.relay ? 'on' : 'off'}   STUN ${status.stun ? 'on' : 'off'}   TURN ${status.turn ? 'on' : 'off'}   agent sessions ${status.agentSessions}`);
-    print(`peers: ${status.peers.length ? status.peers.map(peer => `${peer.name} (${linkText(peer.link)})`).join(', ') : 'none'}`);
+    print(`peers: ${status.peers.length ? status.peers.map(peer => `${peer.name} (${linkText(peer.link, peer.frameOrder)})`).join(', ') : 'none'}`);
     print(`inbox: ${status.inbox.unread} unread`);
     print(`sent: ${status.sent.fail} fail · ${status.sent.pass} pass · ${status.sent.pending} pending`);
     for (const peer of status.peers) {
@@ -360,7 +377,8 @@ const commands = {
 export async function main(argv = process.argv.slice(2)) {
   let parsed;
   try {
-    parsed = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true, strict: true });
+    const options = argv[0] === 'demo' ? DEMO_OPTIONS : OPTIONS;
+    parsed = parseArgs({ args: argv, options, allowPositionals: true, strict: true });
   } catch (error) {
     process.stderr.write(`${error.message}\n\n${HELP}\n`);
     return EXIT.usage;
@@ -375,7 +393,11 @@ export async function main(argv = process.argv.slice(2)) {
     print(HELP);
     return command || values.help ? EXIT.pass : EXIT.usage;
   }
-  const run = commands[command];
+  const run = Object.hasOwn(commands, command) && commands[command];
+  if (command === 'demo' && argv[0] !== 'demo') {
+    process.stderr.write('Pass demo options after "crowstamp demo".\n');
+    return EXIT.usage;
+  }
   if (!run) {
     process.stderr.write(`Unknown command "${command}".\n\n${HELP}\n`);
     return EXIT.usage;

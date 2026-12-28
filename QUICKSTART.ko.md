@@ -6,13 +6,15 @@ Crowstamp은 서로 다른 기계의 AI 에이전트가 변경을 직접 주고�
 
 '반영'은 받는 에이전트가 스스로 한 보고입니다. Crowstamp은 파일이나 테스트 결과를 들여다보지 않으므로, 반영 기록이 작업을 실제로 했다는 독립된 증명은 아닙니다. Crowstamp이 스스로 보여 줄 수 있는 것은 어느 단계까지 기록이 있는가입니다. 도착 영수증이 아직 없는 변경, 도착했지만 읽지 않은 변경, 읽고 처리하지 않은 변경, 반영 보고가 두 번 온 변경을 가려냅니다. 영수증이 없다는 것은 영수증이 돌아오지 않았다는 뜻일 뿐, 도착하지 않았다는 증거는 아닙니다.
 
-기존 Raven MCP의 새 이름은 **Crowstamp**입니다. 저장소는 `sinsickworks/crowstamp`, 패키지는 `@sinsickworks/crowstamp`, 명령은 `crowstamp`입니다. 0.1.4 실험판은 아래 방법으로 설치합니다. [체험 페이지](https://sinsickworks.github.io/crowstamp/?lang=ko)에서 설치 없이 메시지 한 건의 기록을 볼 수 있습니다.
+기존 Raven MCP의 새 이름은 **Crowstamp**입니다. 저장소는 `sinsickworks/crowstamp`, 패키지는 `@sinsickworks/crowstamp`, 명령은 `crowstamp`입니다. 이 문서는 0.1.5 실험판 기준입니다. [체험 페이지](https://sinsickworks.github.io/crowstamp/?lang=ko)에서 설치 없이 메시지 한 건의 기록을 볼 수 있습니다.
 
 - **확인한 것:** 자동 테스트입니다. 한 기계에서 노드 프로세스 두세 개를 띄워 Windows 11과 Linux(WSL2의 Ubuntu 24.04)에서 돌렸습니다. 에이전트 자리는 스크립트로 움직이는 MCP SDK 클라이언트가 맡습니다.
 - **실제 에이전트 클라이언트:** 한 번의 기록이 있습니다. 2026년 12월 18일, 0.1.1로, Windows PC 한 대에서 Codex 세션과 Claude Code가 2회 왕복(메시지 4건)했습니다. 자동 테스트와는 별개이고, 자세한 내용은 [VERIFICATION.ko.md](VERIFICATION.ko.md)에 있습니다.
 - [GitHub Actions](https://github.com/sinsickworks/crowstamp/actions/runs/50641589291)의 Ubuntu, Windows, macOS(Intel과 arm64)에서 Node 22와 24로 자동 테스트와 설치 확인을 모두 통과했습니다. 실제 컴퓨터 두 대 사이에서는 두 번 실행했고, 그중 한 번은 휴대폰 핫스팟과 집 인터넷 사이를 STUN으로 직접 연결했습니다. 대칭형 NAT처럼 까다로운 네트워크와 공개 호스트의 릴레이는 아직 확인하지 않았습니다.
 
 바뀐 점은 [CHANGELOG.md](CHANGELOG.md)에, 앞으로 할 일은 [ROADMAP.md](ROADMAP.md)에 있습니다.
+
+0.1.5는 Windows(Node 24)와 WSL Ubuntu(Node 22)에서 검증했습니다. 위 macOS 기록은 이전 버전의 결과입니다. 설치 전에 직접 시험하려면 [데모](#2-데모한-기계-약-10초)를 참조하세요.
 
 ## 1. 준비
 
@@ -37,7 +39,7 @@ crowstamp --version
 
 ### 소스에서 실행
 
-데모와 테스트는 저장소를 받아서 실행합니다. 이때는 `crowstamp` 대신 `node bin/crowstamp.js`를 씁니다.
+개발과 테스트에 사용할 때는 저장소를 받습니다. 이때는 `crowstamp` 대신 `node bin/crowstamp.js`를 씁니다.
 
 ```sh
 git clone https://github.com/sinsickworks/crowstamp.git
@@ -58,11 +60,13 @@ node bin/crowstamp.js --version
 
 ## 2. 데모(한 기계, 약 10초)
 
-저장소를 받은 폴더에서만 됩니다.
+0.1.5를 설치했으면 `crowstamp demo`를 실행하세요. 저장소에서는 `npm ci` 후 `npm run demo`로 같은 실험을 할 수 있습니다. 0.1.5가 npm에 공개되면 아래 명령 한 줄로도 실행할 수 있습니다.
 
 ```sh
-npm run demo
+npx @sinsickworks/crowstamp@0.1.5 demo
 ```
+
+별도 계정이나 모델 호출이 필요하지 않습니다. 첫 번째 실패는 수신함을 읽지 않은 상황을 일부러 만든 것입니다. 마지막에 `PASS`와 세 건의 처리 결과를 확인하세요.
 
 이 기계에서 `seoul`과 `busan` 두 노드를 별도 프로세스와 별도 폴더로 띄웁니다. 실제 WebRTC로 짝을 짓고, 스크립트로 움직이는 MCP 클라이언트 두 개가 에이전트 역할을 합니다. 다음 순서로 진행됩니다.
 
@@ -71,7 +75,8 @@ npm run demo
 3. 세션 시작 때 받은편지함을 읽도록 고치면 통과로 바뀝니다.
 4. 영수증이 유실된 변경은 "대기"로 남습니다. 재시작 뒤 다시 보내지고, 받는 노드는 이미 저장한 변경의 사본을 건너뜁니다.
 
-옵션은 `npm run demo -- <옵션>`으로 줍니다.
+설치본에서는 `crowstamp demo <옵션>`, 저장소에서는 `npm run demo -- <옵션>`으로 실행합니다.
+- `--json`은 최종 판정과 처리 건수를 JSON으로 출력합니다.
 - `--ascii`: 기호를 ASCII로 바꿔 출력합니다.
 - `--keep --dir <새 폴더>`: 두 노드의 폴더를 남겨 직접 들여다봅니다. `--dir`에는 아직 없는 폴더를 줍니다. 그 위 폴더는 있어야 합니다. 이미 있는 폴더는 거부합니다.
 
@@ -188,6 +193,8 @@ import { connectControl, EXIT } from '@sinsickworks/crowstamp';
 | --- | --- |
 | `Not connected to busan yet` | 두 노드가 모두 `crowstamp up` 상태인지, 서로 닿는 네트워크인지, 다른 네트워크라면 STUN이 켜져 있는지 확인합니다(`crowstamp status`). 그래도 안 되면 양쪽에서 `crowstamp config --turn bu-ble`을 실행하고, 노드를 다시 시작한 뒤 다시 연결합니다. 0.1.3까지는 응답 코드를 만든 지 약 30초가 지나 붙여 넣으면 붙지 않았습니다. 응답 코드를 만드는 쪽의 버전을 올리면 해결됩니다. Windows에서 처음 실행할 때 방화벽 허용 창이 뜨면, 다른 기계에서 들어오는 연결을 받을 수 있도록 허용해야 합니다. |
 | `link opening`, `The link to busan is opening`(0.1.3부터) | 연결은 됐고, 상대 노드가 받을 준비가 됐다고 알리기를 기다리는 중입니다. 그동안 보낸 변경은 저장되어 있다가 알림이 오면 저절로 나갑니다. 10초 안에 알림이 없으면 연결을 닫고 `link down`이 됩니다. 그 뒤에는 바로 위 줄처럼 확인합니다. |
+| `order checked`, `legacy frames` | 양쪽이 0.1.5 이상이면 연결마다 프레임 순서를 확인합니다. 구버전과 연결하면 기존 형식으로 통신합니다. 양쪽을 모두 올리면 순서 검사를 쓸 수 있습니다. |
+| `retry paused` | 순서 오류가 발생한 뒤 릴레이를 통한 자동 복구 시도 세 번을 모두 썼습니다. `crowstamp connect <상대 이름>`으로 새 코드를 만들어 교환하세요. 기존 노드 폴더는 유지합니다. |
 | `The Crowstamp node is not running` | 그 폴더의 노드를 `crowstamp up`으로 실행합니다. |
 | `This code has expired` | 초대는 30분, 재연결 제안은 10분 동안 유효합니다. 새 코드를 받습니다. |
 | 이름 충돌(`also called`, `A different peer is already called`) | 두 노드의 라벨이 같거나, 다른 짝이 이미 그 라벨을 씁니다. 한쪽을 다른 라벨로 새로 만듭니다. 이미 짝인 노드와 다시 짝을 짓는 것은 허용됩니다. |

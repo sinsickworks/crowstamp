@@ -10,13 +10,18 @@ const PAD = '        ';
 const opening = link => link?.state !== 'open' && link?.waiting === 'peer-hello';
 
 /** A peer's link in a few words, for lists: "link 3 open", "link opening" or "link down". */
-export function linkText(link) {
-  if (link?.state === 'open') return `link ${link.gen} open`;
+export function linkText(link, frameOrder) {
+  if (link?.state === 'open') {
+    const mode = frameOrder == null ? '' : frameOrder ? ', order checked' : ', legacy frames';
+    return `link ${link.gen} open${mode}`;
+  }
+  if (link?.paused) return 'retry paused';
   return opening(link) ? 'link opening' : 'link down';
 }
 
 /** One line for people and agents when a link is opening, or null. */
 export function openingNote(name, link) {
+  if (link?.paused) return `Automatic recovery for ${name} paused after a frame order failure. Reconnect with "crowstamp connect ${name}".`;
   return opening(link)
     ? `The link to ${name} is opening: it is up and waits for ${name}'s node to say it is ready. Changes are sent as soon as it does.`
     : null;

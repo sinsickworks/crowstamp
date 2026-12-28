@@ -132,7 +132,7 @@ export function createCrowstampServer(session) {
   }, async () => guarded(session, async () => {
     const status = await session.call('status');
     const peers = status.peers.length
-      ? status.peers.map(peer => `${peer.name}: ${linkText(peer.link)}`
+      ? status.peers.map(peer => `${peer.name}: ${linkText(peer.link, peer.frameOrder)}`
         + (peer.session ? `, agent session ${peer.session.gen}${peer.session.active ? ' active' : ''}` : '')).join('; ')
       : 'none paired yet';
     const notes = status.peers.map(peer => openingNote(peer.name, peer.link)).filter(Boolean).map(note => ` ${note}`).join('');
