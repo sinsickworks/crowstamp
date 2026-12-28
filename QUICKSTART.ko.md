@@ -60,7 +60,7 @@ node bin/crowstamp.js --version
 
 ## 2. 데모(한 기계, 약 10초)
 
-0.1.5를 설치했으면 `crowstamp demo`를 실행하세요. 저장소에서는 `npm ci` 후 `npm run demo`로 같은 실험을 할 수 있습니다. 0.1.5가 npm에 공개되면 아래 명령 한 줄로도 실행할 수 있습니다.
+Node.js 22 이상에서 아래 명령 한 줄로 실행할 수 있습니다. 0.1.5를 설치했다면 `crowstamp demo`를 실행하세요. 저장소에서는 `npm ci` 후 `npm run demo`로 같은 실험을 할 수 있습니다.
 
 ```sh
 npx @sinsickworks/crowstamp@0.1.5 demo

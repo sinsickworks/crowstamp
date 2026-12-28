@@ -34,7 +34,7 @@ Receipts are only as reliable as the other node and the person who runs it. They
 
 ## Status
 
-Crowstamp 0.1.5 is experimental. This checkout includes the local demo and checks frame order when both nodes support it. The npm package is `@sinsickworks/crowstamp`. The last package under the former name was `@sinsickworks/raven@0.1.2`. See the [changelog](CHANGELOG.md).
+Crowstamp 0.1.5 is experimental. The npm package `@sinsickworks/crowstamp` includes the local demo and checks frame order when both nodes support it. The last package under the former name was `@sinsickworks/raven@0.1.2`. See the [changelog](CHANGELOG.md).
 
 **Shipped**
 
@@ -104,7 +104,7 @@ For library consumers, switch the import to `@sinsickworks/crowstamp`. `RavenNod
 
 Try two temporary nodes on one machine with Node.js 22 or newer. They use WebRTC, a local relay and scripted MCP clients. There is no account, model call or need to initialize your own node. The first failure is deliberate. Watch the receiving session skip its inbox, recover the original message, then handle a duplicate after a reconnect.
 
-With 0.1.5 installed, run `crowstamp demo`. In a checkout, use `npm ci` followed by `npm run demo`. Once 0.1.5 is on npm you can run it directly.
+Run the demo with Node.js 22 or later. You can also use `crowstamp demo` after installation or `npm ci` followed by `npm run demo` in a checkout.
 
 ```sh
 npx @sinsickworks/crowstamp@0.1.5 demo
