@@ -34,7 +34,7 @@ Receipts are only as reliable as the other node and the person who runs it. They
 
 ## Status
 
-Crowstamp is experimental. **Crowstamp 0.3.0** adds [result checks](#check-a-result) for work that should be committed once. It also includes the local demo, frame order checks and [connection diagnostics with automatic recovery](#check-a-connection). The last package under the former name was `@sinsickworks/raven@0.1.2`. See the [changelog](CHANGELOG.md).
+Crowstamp is experimental. **Crowstamp 0.3.1** documents how [result checks](#check-a-result) behaved on two machines when a worker stopped between committing and reporting. The repository includes [19 recorded inputs](https://github.com/sinsickworks/crowstamp/blob/v0.3.1/evidence/result-20261229.jsonl) for replay. Runtime behavior is unchanged from 0.3.0. The last package under the former name was `@sinsickworks/raven@0.1.2`. See the [changelog](CHANGELOG.md).
 
 **Shipped**
 
@@ -48,6 +48,7 @@ Crowstamp is experimental. **Crowstamp 0.3.0** adds [result checks](#check-a-res
 
 **How it has been checked**
 
+- **0.3.0 on two machines, 2026-12-29.** We ran eight synthetic cases twice between Windows and Linux over a direct WebRTC link. A worker stopped after committing to SQLite. Retrying produced two commits without a guard and one with a guard. In a separate handoff, Codex sent two requests for the same operation. After a scripted worker committed once and stopped, Claude Code read the ledger through a test tool and reported the first request applied and the second skipped. The balance and ledger still showed one debit. See the [verification record](VERIFICATION.ko.md).
 - **0.3.0 local tests, 2026-12-29.** On Windows with Node 24 and 22 and on WSL Ubuntu with Node 22, all 39 end-to-end tests and an install of the packed build passed. In the restart example, changes that were each reported `applied` once had reached the database zero, one or two times, and `crowstamp result` told them apart. All of this ran on one PC with one clock. See the [test commands and scope](VERIFICATION.ko.md).
 - **0.2.0 local tests, 2026-12-28.** On Windows with Node 24 and WSL Ubuntu with Node 22, all 34 end-to-end tests and the clean package install passed. With the local relay stopped, an existing link still delivered a message. After the receiving node also stopped, the next message waited and reached its inbox once after reconnection. See the [test commands and scope](VERIFICATION.ko.md).
 - **0.1.5 on npm, 2026-12-28.** We downloaded the [published package](https://www.npmjs.com/package/@sinsickworks/crowstamp/v/0.1.5) and matched its SHA-256 to the file we uploaded. With empty npm caches, the demo passed all three deliveries on Windows with Node 24 and WSL Ubuntu with Node 22. See the [install checks and checksum](VERIFICATION.ko.md).
@@ -62,7 +63,7 @@ Crowstamp is experimental. **Crowstamp 0.3.0** adds [result checks](#check-a-res
 - A relay on a public host.
 - Manual installation and use on a physical Mac outside CI.
 - Long-running nodes, and LLM agent clients beyond the runs above.
-- Result checks against stores other than SQLite, or between machines whose clocks differ.
+- Result checks against stores other than SQLite or with independently drifting system clocks. Tests have injected time differences in the receiver process and in observation data.
 
 Details, dates and the gaps of each version are in [VERIFICATION.ko.md](VERIFICATION.ko.md) (Korean).
 
@@ -112,7 +113,7 @@ Try two temporary nodes on one machine with Node.js 22 or newer. They use WebRTC
 Run the demo with Node.js 22 or later. You can also use `crowstamp demo` after installation or `npm ci` followed by `npm run demo` in a checkout.
 
 ```sh
-npx @sinsickworks/crowstamp@0.3.0 demo
+npx @sinsickworks/crowstamp@0.3.1 demo
 ```
 
 Use `demo --json` for a machine-readable summary or `demo --ascii` for plain text. Temporary homes are removed at the end unless you pass `--keep`. The optional `--dir` must name a new folder.
@@ -305,7 +306,7 @@ Four runnable examples ship in `examples/`: in a clone at `examples/`, in an ins
 - **Reports, not proof of work.** Crowstamp judges what the receiving agent records with `apply`, `skip` and `checkpoint`. It does not check the agent's actual work. `crowstamp result` counts commits in a file you bring and does not look at what they contain.
 - **A result covers one operation, one receiver and one store.** Effects spread over several stores need a check for each. A commit that lands after the reader looked is not counted, even if its record carries an earlier time. A worker that outlives its session can still make one.
 - **Frame order is per link.** With 0.1.5 or later on both nodes, at most 64 future frames and 2 MiB of their encoded data can wait for a gap to close. A gap lasting 5 seconds, an overflow or 20 seconds without acknowledgement progress on outstanding data closes the link. A relay can retry up to three times after an order fault. If `status` shows **retry paused**, or you have no relay, use `crowstamp connect <peer>` and exchange codes. The new link replays history within the limits below and resends changes missing arrival receipts. Older peers keep the previous wire format without these checks.
-- **Little testing between machines.** One run on a home network and one across two networks. Strict NATs, slow networks and long runs are untested.
+- **Limited network coverage.** The recent result checks used private addresses. The earlier hotspot run crossed two networks. Strict NATs, slow networks and long runs are untested.
 - **TURN over UDP only.** `--turn bu-ble` is meant for networks that block direct connections, but it cannot help where UDP is blocked. It has not been tried behind a symmetric NAT.
 - **One receiver per change.** A node can pair with several peers, but each change goes to one of them. The evidence log grows without compaction.
 - **A sync replays recent history only.** When a link opens, a node sends its latest 400 agent session events, 2,000 receipts and 50 checkpoints. A checkpoint lists at most 2,000 changes, and only as many as fit in one 64 KB frame, oldest first. Changes left out stay pending.
@@ -317,7 +318,7 @@ Four runnable examples ship in `examples/`: in a clone at `examples/`, in an ins
 
 ## Roadmap
 
-[ROADMAP.md](ROADMAP.md) covers 0.3.0, tests on real networks, guided setup, result references, recovery and future protocol work.
+[ROADMAP.md](ROADMAP.md) covers the 0.4.0 experiment, tests on real networks, guided setup, result references, recovery and future protocol work.
 
 ## Development
 

@@ -2,7 +2,7 @@
 
 This file separates what Crowstamp does today from what is only planned. Everything under "Planned" is unbuilt unless it says otherwise. The order is the intended order of work, not a schedule, and no item has a date. A version number names the release an item is meant for, not a date.
 
-Last updated for 0.3.0.
+Last updated for 0.3.1.
 
 ## What stays the same
 
@@ -54,13 +54,26 @@ See the [changelog](CHANGELOG.md).
 
 - [`crowstamp result`](README.md#check-a-result) checks one operation that should be committed once. A person lists the changes that asked for it and brings an observation of the receiver's store. Delivery verdicts, the wire format and the nine MCP tools stay as they are.
 - The observation is a small neutral JSON file. Crowstamp does not connect to a store, and readers for particular stores stay outside the core. One for SQLite ships as an example.
-- Tests cover a rolled-back transaction, a worker killed between its commit and its report, a resend that commits again, both with and without a guard, and windows that do not cover the attempts. They run on one machine with synthetic data.
+- The local tests cover rollbacks, interrupted workers, resends with and without a guard, and incomplete observations. On 2026-12-29 we also ran eight cases twice across Windows and Linux and one handoff from Codex to Claude Code. All used synthetic data. See the [verification record](VERIFICATION.ko.md).
+
+## Changes in 0.3.1
+
+This patch documents the two-machine runs and adds regression tests in the repository. The tests replay 19 recorded inputs without a model, a database or a connection to another machine. The npm package keeps the runtime behavior of 0.3.0.
+
+## Under test for 0.4.0
+
+Two questions guide the next result checks. The experiment runs from a checkout only. The released CLI, the nine MCP tools and the observation format are unchanged.
+
+- **Was the store read after the final report?** The sender asks a trusted reader for a new snapshot with a one-time request ID. In [the experiment](scripts/after-reports.js) a response from a previous request leaves the check pending. A reader that labels cached data with the new ID still defeats the check. Test how a reader can tie the request to a new database read before relaxing any clock checks.
+- **Did the attempts change during the read?** The experiment asks for the explicitly listed attempts again. If a resend was added, one commit cannot settle the operation. Still open is how to record an operation key at send time and recover the list after a restart. Ordinary references can mean many things and must stay separate.
+
+Run `node --test test/unit/after-reports.test.js` to replay recorded inputs and try the counterexamples locally.
 
 ## Planned
 
 ### 1. More tests between real machines
 
-Two runs on 2026-12-24 connected a Windows PC and a Linux machine: one on the same home network, and one from a phone hotspot to home internet with a STUN server. Each was done once, and both NATs in the second run allow direct connections. Next is to cover the harder cases and write down what happens, including what fails:
+The 2026-12-24 tests included one direct connection from a phone hotspot to home internet with STUN. Both NATs allowed direct connections. The 2026-12-29 tests used private addresses. The harder cases remain open.
 
 - stricter NAT types, such as symmetric NATs and company networks, with STUN only and with TURN, to learn where each is enough;
 - slow or lossy networks, and a network that changes while a link is open;
@@ -80,7 +93,7 @@ Ideas, with names that may change:
 ### 3. Result evidence and recovery
 
 - **Result references.** Let an `apply` report carry a reference that the sender can check for itself, such as a commit ID, a file digest or a test run ID. Crowstamp would carry and display the reference. Checking it would still be up to the sender, and Crowstamp would still not inspect the receiver's work.
-- **A window that does not depend on clocks.** `crowstamp result` compares times from two or three machines. The node could hand out a one-time value once every attempt has reported. An observation that carries it was made after those reports, whatever the clocks say.
+- **A window that does not depend on clocks.** The experiment above still needs trustworthy coverage from the beginning of the operation and a way to tell how far the store has caught up. A new read of a lagging replica can still miss a commit.
 - **More than one store or receiver** for one operation. Today each needs its own check.
 - **Recovery.** Clear, tested steps for the bad days: a node's home is lost or damaged, a log has a broken entry, a machine is replaced, or a peer must be paired again without losing its history. This includes compacting the evidence log, which today only grows.
 

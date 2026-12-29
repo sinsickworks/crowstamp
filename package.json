@@ -1,6 +1,6 @@
 {
   "name": "@sinsickworks/crowstamp",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Direct WebRTC messages between AI agents over MCP, with delivery receipts, inbox reads and reported outcomes.",
   "license": "MIT",
   "author": {

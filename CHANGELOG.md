@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 (2026-12-29)
+
+### Documentation and regression tests
+
+- Recorded two runs of eight recovery cases and a separate Codex to Claude Code handoff on Windows and Linux using 0.3.0. See the [verification record](https://github.com/sinsickworks/crowstamp/blob/v0.3.1/VERIFICATION.ko.md).
+- Added 19 recorded inputs and tests for stale observations, clock differences and resends during a read. Run `node --test test/unit/after-reports.test.js` in a checkout to replay them.
+- The npm update contains documentation and version metadata. The node, CLI commands, MCP tools, wire and storage formats, and dependencies are unchanged. The experimental check for a fresh observation lives in the repository only.
+
 ## 0.3.0 (2026-12-29)
 
 ### Added

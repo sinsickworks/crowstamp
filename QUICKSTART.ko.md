@@ -6,15 +6,15 @@ Crowstamp은 서로 다른 기계의 AI 에이전트가 변경을 직접 주고�
 
 '반영'은 받는 에이전트가 스스로 한 보고입니다. Crowstamp은 파일이나 테스트 결과를 들여다보지 않으므로, 반영 기록이 작업을 실제로 했다는 독립된 증명은 아닙니다. Crowstamp이 스스로 보여 줄 수 있는 것은 어느 단계까지 기록이 있는가입니다. 도착 영수증이 아직 없는 변경, 도착했지만 읽지 않은 변경, 읽고 처리하지 않은 변경, 반영 보고가 두 번 온 변경을 가려냅니다. 영수증이 없다는 것은 영수증이 돌아오지 않았다는 뜻일 뿐, 도착하지 않았다는 증거는 아닙니다.
 
-기존 Raven MCP의 새 이름은 **Crowstamp**입니다. 저장소는 `sinsickworks/crowstamp`, 패키지는 `@sinsickworks/crowstamp`, 명령은 `crowstamp`입니다. 이 문서는 0.3.0을 기준으로 합니다. [체험 페이지](https://sinsickworks.github.io/crowstamp/?lang=ko)에서 설치 없이 메시지 한 건의 기록을 볼 수 있습니다.
+기존 Raven MCP의 새 이름은 **Crowstamp**입니다. 저장소는 `sinsickworks/crowstamp`, 패키지는 `@sinsickworks/crowstamp`, 명령은 `crowstamp`입니다. 이 문서는 0.3.1을 기준으로 합니다. 0.3.1은 0.3.0의 동작을 유지하고 두 기기의 검증 기록과 회귀 테스트를 추가했습니다. [체험 페이지](https://sinsickworks.github.io/crowstamp/?lang=ko)에서 설치 없이 메시지 한 건의 기록을 볼 수 있습니다.
 
-- **확인한 것:** 자동 테스트입니다. 한 기계에서 노드 프로세스 두세 개를 띄워 Windows 11과 Linux(WSL2의 Ubuntu 24.04)에서 돌렸습니다. 에이전트 자리는 스크립트로 움직이는 MCP SDK 클라이언트가 맡습니다.
-- **실제 에이전트 클라이언트:** 한 번의 기록이 있습니다. 2026년 12월 18일, 0.1.1로, Windows PC 한 대에서 Codex 세션과 Claude Code가 2회 왕복(메시지 4건)했습니다. 자동 테스트와는 별개이고, 자세한 내용은 [VERIFICATION.ko.md](VERIFICATION.ko.md)에 있습니다.
-- [GitHub Actions](https://github.com/sinsickworks/crowstamp/actions/runs/50641589291)의 Ubuntu, Windows, macOS(Intel과 arm64)에서 Node 22와 24로 자동 테스트와 설치 확인을 모두 통과했습니다. 실제 컴퓨터 두 대 사이에서는 두 번 실행했고, 그중 한 번은 휴대폰 핫스팟과 집 인터넷 사이를 STUN으로 직접 연결했습니다. 대칭형 NAT처럼 까다로운 네트워크와 공개 호스트의 릴레이는 아직 확인하지 않았습니다.
+- **자동 테스트**는 한 기계에서 노드 두세 개와 MCP SDK 클라이언트를 띄웁니다. 0.3.0으로는 Windows PC와 별도 Linux 기기에서도 저장 직후 중단, 재시도, 재연결 등 8가지 경우를 두 번씩 확인했습니다.
+- **실제 에이전트 인계**도 같은 두 기기에서 한 번 확인했습니다. Codex가 같은 작업을 두 번 요청했습니다. 첫 요청을 저장한 작업자가 보고 전에 종료되자 Claude Code가 시험용 원장을 조회하고 첫 요청은 반영, 두 번째 요청은 중복으로 건너뛰었다고 보고했습니다. 상세 기록은 [검증 문서](VERIFICATION.ko.md)에 있습니다.
+- 0.1.3의 [GitHub Actions](https://github.com/sinsickworks/crowstamp/actions/runs/50641589291)에서 Ubuntu, Windows, macOS(Intel과 arm64)의 Node 22와 24 검사를 통과했습니다. 당시 휴대폰 핫스팟과 집 인터넷 사이에서도 STUN으로 한 번 직접 연결했습니다. 대칭형 NAT와 공개 호스트의 릴레이는 아직 확인하지 않았습니다.
 
 바뀐 점은 [CHANGELOG.md](CHANGELOG.md)에, 앞으로 할 일은 [ROADMAP.md](ROADMAP.md)에 있습니다.
 
-0.3.0은 Windows(Node 22와 24)와 WSL Ubuntu(Node 22)에서 검증했습니다. 위 macOS 기록은 이전 버전의 결과입니다. 설치 전에 직접 시험하려면 [데모](#2-데모한-기계-약-10초)를 참조하세요.
+0.3.0은 Windows(Node 22와 24), WSL Ubuntu(Node 22), 별도 Linux 기기(Node 22)에서 검증했습니다. 위 macOS 기록은 이전 버전의 결과입니다. 설치 전에 직접 시험하려면 [데모](#2-데모한-기계-약-10초)를 참조하세요.
 
 ## 1. 준비
 
@@ -60,10 +60,10 @@ node bin/crowstamp.js --version
 
 ## 2. 데모(한 기계, 약 10초)
 
-Node.js 22 이상에서 아래 명령 한 줄로 실행할 수 있습니다. 0.3.0을 설치했다면 `crowstamp demo`를 실행하세요. 저장소에서는 `npm ci` 후 `npm run demo`로 같은 실험을 할 수 있습니다.
+Node.js 22 이상에서 아래 명령 한 줄로 실행할 수 있습니다. 이미 설치했다면 `crowstamp demo`를 실행하세요. 저장소에서는 `npm ci` 후 `npm run demo`로 같은 실험을 할 수 있습니다.
 
 ```sh
-npx @sinsickworks/crowstamp@0.3.0 demo
+npx @sinsickworks/crowstamp@0.3.1 demo
 ```
 
 별도 계정이나 모델 호출이 필요하지 않습니다. 첫 번째 실패는 수신함을 읽지 않은 상황을 일부러 만든 것입니다. 마지막에 `PASS`와 세 건의 처리 결과를 확인하세요.
