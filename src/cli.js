@@ -22,6 +22,12 @@ Track arrival, inbox reads and the outcomes reported by the receiving agent.
 Try locally (two temporary nodes, scripted MCP clients, no account):
   crowstamp demo [--ascii] [--json] [--keep] [--dir <new-folder>]
 
+Guided setup:
+  crowstamp setup [--label <name>] [--pair none|invite|accept|link|join]
+                  [--codex] [--claude] [--no-start] [--no-input] [--json]
+                  links require a terminal, use invite/accept for manual codes
+  crowstamp probe <peer> [--json]   send a fixed note and wait for an arrival receipt
+
 Set up and run a node (one per person and machine):
   crowstamp init --label <name> [--relay <https-url>] [--stun <stun:host:port> | --no-stun]
              [--turn bu-ble]    STUN is on by default; TURN is off
@@ -182,6 +188,24 @@ async function waitForLink(home, peer, seconds, after = 0) {
 }
 
 const commands = {
+  async setup(options) {
+    const { runSetup } = await import('./setup.js');
+    const { pairViaLink, probe } = await import('./pair-link.js');
+    return runSetup({ ...options, admin, waitForLink, stunList, turnService, oneOf, UsageError, probe,
+      linkPair: params => pairViaLink({ ...params, admin, waitForLink }) });
+  },
+
+  async probe({ home, values, args }) {
+    if (args.length !== 1 || !LABEL.test(args[0]) || Object.keys(values).some(key => !['home', 'json'].includes(key))) {
+      throw new UsageError('Usage: crowstamp probe <peer> [--json]');
+    }
+    const { probe } = await import('./pair-link.js');
+    const result = await probe({ home, peer: args[0] });
+    if (values.json) json(result);
+    else print(`${result.id} to ${result.peer}: ${result.ok ? 'arrived' : 'waiting for arrival'}. See "crowstamp delivery --id ${result.id}".`);
+    return result.ok ? EXIT.pass : EXIT.pending;
+  },
+
   async demo({ values, args }) {
     if (args.length) throw new UsageError('Usage: crowstamp demo [--ascii] [--json] [--keep] [--dir <new-folder>]');
     const { runDemo } = await import('./demo.js');
@@ -453,7 +477,8 @@ const commands = {
 export async function main(argv = process.argv.slice(2)) {
   let parsed;
   try {
-    const options = argv[0] === 'demo' ? DEMO_OPTIONS : OPTIONS;
+    const options = argv[0] === 'demo' ? DEMO_OPTIONS : argv[0] === 'setup'
+      ? { ...OPTIONS, ...(await import('./setup.js')).SETUP_OPTIONS } : OPTIONS;
     parsed = parseArgs({ args: argv, options, allowPositionals: true, strict: true });
   } catch (error) {
     process.stderr.write(`${error.message}\n\n${HELP}\n`);

@@ -15,7 +15,7 @@ const LEAK_PATTERNS = [
   ['key', /(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/],
   ['code', /\braven1-[A-Za-z0-9_-]{8,}/],
   ['email', /[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,}/i],
-  ['url', /\b(?:https?|wss?|stuns?|turns?|file):\/\/?[^\s"']+/i],
+  ['url', /\b(?:https?|wss?|stuns?|turns?|file|crowstamp):\/\/?[^\s"']+/i],
   ['token', /\bBearer\s+[A-Za-z0-9._~+/-]{6,}/i, /\beyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\./],
   ['path', /(?<![A-Za-z])[A-Za-z]:[\\/][^\s"']+/, /(?:^|[\s"'(])\/(?:home|Users|tmp|var|etc|private|root)\/[^\s"']*/, /\\\\\.\\pipe\\/]
 ];

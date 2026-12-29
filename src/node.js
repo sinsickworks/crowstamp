@@ -60,7 +60,7 @@ export function parseFaults(value) {
 }
 
 const AGENT_METHODS = new Set(['send', 'inbox', 'apply', 'skip', 'checkpoint', 'wait', 'status', 'delivery', 'why']);
-const ADMIN_METHODS = new Set(['invite', 'accept', 'connect', 'forget', 'peers', 'status', 'doctor', 'delivery', 'why', 'attempts', 'stop']);
+const ADMIN_METHODS = new Set(['invite', 'accept', 'pair-key', 'cancel-invite', 'connect', 'forget', 'peers', 'status', 'doctor', 'delivery', 'why', 'attempts', 'stop']);
 
 export class CrowstampNode extends EventEmitter {
   constructor(home, { faults = parseFaults(process.env.CROWSTAMP_FAULTS ?? process.env.RAVEN_FAULTS), now = () => Date.now(), helloTimeoutMs, turnFetch } = {}) {
@@ -227,7 +227,19 @@ export class CrowstampNode extends EventEmitter {
     if (!allowed.has(method)) throw new ControlError('forbidden', `"${method}" is not available to ${context.role} connections.`);
     switch (method) {
       case 'invite': return this.invite();
-      case 'accept': return this.accept(params.code);
+      case 'pair-key': return this.self.sign;
+      case 'cancel-invite': {
+        const pending = this.invites.get(params.nonce);
+        if (pending) {
+          this.invites.delete(params.nonce);
+          pending.link.close('cancelled');
+        }
+        return { cancelled: Boolean(pending) };
+      }
+      case 'accept': {
+        if (params.localKey !== undefined && params.localKey !== this.self.sign) throw new CodeError('Pairing identity changed. Start again.');
+        return this.accept(params.code);
+      }
       case 'connect': return this.connect(params.peer);
       case 'forget': return this.forget(params.peer);
       case 'peers': return this.peerList();

@@ -2,7 +2,7 @@
 
 This file separates what Crowstamp does today from what is only planned. Everything under "Planned" is unbuilt unless it says otherwise. The order is the intended order of work, not a schedule, and no item has a date. A version number names the release an item is meant for, not a date.
 
-Last updated for 0.3.1.
+Last updated for the 0.4.0 development build.
 
 ## What stays the same
 
@@ -60,7 +60,11 @@ See the [changelog](CHANGELOG.md).
 
 This patch documents the two-machine runs and adds regression tests in the repository. The tests replay 19 recorded inputs without a model, a database or a connection to another machine. The npm package keeps the runtime behavior of 0.3.0.
 
-## Under test for 0.4.0
+## Changes in 0.4.0
+
+Guided setup starts a node, pairs it by code or a one-use bu-ble link, and can register an MCP server with Codex and Claude Code. A probe checks actual arrival. No login service is installed.
+
+## Under test for 0.5.0
 
 Two questions guide the next result checks. The experiment runs from a checkout only. The released CLI, the nine MCP tools and the observation format are unchanged.
 
@@ -87,8 +91,7 @@ Results go into the verification record with dates, versions and the cases that 
 
 Ideas, with names that may change:
 
-- `crowstamp setup`: one guided path through creating a node, starting it and pairing, in place of five separate commands.
-- Service mode: registering the node with the operating system so that it starts at login and restarts after a crash. Today the node runs in a terminal.
+- Service mode would register the node with the operating system so it starts at login and restarts after a crash. Today it can run in a terminal or in the background.
 
 ### 3. Result evidence and recovery
 
@@ -99,9 +102,9 @@ Ideas, with names that may change:
 
 ### 4. Optional private discovery through bu-ble
 
-Planned, not started. The only use of bu-ble so far is the optional TURN credentials (`--turn bu-ble`). They do not help two nodes find each other.
+Initial pairing is implemented in setup. Automatic rediscovery through bu-ble is still open. TURN credentials (`--turn bu-ble`) do not help two nodes find each other.
 
-Today people carry connection details between nodes by hand, as codes, unless both nodes use a relay. bu-ble could carry those details for them. It would be two separate steps, and a node could use either one without the other:
+Initial pairing and reconnection are separate steps.
 
 1. **A private invitation link for the first connection.** In place of pasting a long invite code and a reply code, one person sends a private link that expires, and it brings the two nodes together once. The people still check who they paired with: they compare the safety number themselves, as they do today.
 2. **Reconnection.** Two nodes that are already paired find each other's current connection details again after an address changes or a node restarts. This is the job that a self-hosted relay does today.

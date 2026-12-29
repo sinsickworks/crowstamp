@@ -20,6 +20,9 @@ let node = null;
 try {
   const [packed] = JSON.parse(execSync(`npm pack --json --pack-destination "${work}"`, { cwd: root, encoding: 'utf8' }));
   const files = packed.files.map(file => file.path);
+  for (const file of ['setup', 'setup-node', 'setup-clients', 'setup-prompt', 'pair-link']) {
+    assert.ok(files.includes(`src/${file}.js`), `Missing ${file}.js`);
+  }
   for (const needed of ['package.json', 'bin/crowstamp.js', 'bin/raven.js', 'src/index.js', 'src/demo.js', 'src/cluster.js', 'src/order.js', 'src/doctor.js', 'src/recovery.js', 'src/result.js', 'examples/result-restart.js', 'examples/observe-sqlite.js', 'README.md', 'CHANGELOG.md', 'LICENSE']) {
     assert.ok(files.includes(needed), `${needed} is missing from the package`);
   }
@@ -82,6 +85,10 @@ try {
     }
   }
   assert.equal(status?.node, 'packcheck', 'the node did not answer "crowstamp status" within 20 seconds');
+  const setup = JSON.parse(crowstamp('setup', '--json', '--no-input'));
+  assert.equal(setup.node.state, 'running');
+  assert.equal(setup.node.created, false);
+  assert.deepEqual(setup.clients, []);
   const check = JSON.parse(crowstamp('doctor', '--json'));
   assert.equal(check.status, 'pass');
   assert.equal(check.nodeVersion, pkg.version);

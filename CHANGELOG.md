@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 (development)
+
+- Added `crowstamp setup` for guided initialization, background startup, pairing and optional registration with Codex and Claude Code.
+- Added one-use bu-ble links with an independent safety number check. Manual codes still work.
+- Added `crowstamp probe <peer>` to send a fixed note and check its arrival.
+
 ## 0.3.1 (2026-12-29)
 
 ### Documentation and regression tests

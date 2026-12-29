@@ -34,7 +34,7 @@ Receipts are only as reliable as the other node and the person who runs it. They
 
 ## Status
 
-Crowstamp is experimental. **Crowstamp 0.3.1** documents how [result checks](#check-a-result) behaved on two machines when a worker stopped between committing and reporting. The repository includes [19 recorded inputs](https://github.com/sinsickworks/crowstamp/blob/v0.3.1/evidence/result-20261229.jsonl) for replay. Runtime behavior is unchanged from 0.3.0. The last package under the former name was `@sinsickworks/raven@0.1.2`. See the [changelog](CHANGELOG.md).
+Crowstamp is experimental. The 0.4.0 development build adds [guided setup](#guided-setup), private invitations and a first-message test. Check `crowstamp --version` before trying a new command. See the [changelog](CHANGELOG.md).
 
 **Shipped**
 
@@ -124,6 +124,25 @@ Before and after
    seoul#2   fail (unread at busan's checkpoint; busan's agent read its inbox in session 1, but session 2 never did) → pass (applied in session 3)
    seoul#3   pending (no arrival receipt yet) → pass (applied in session 4, 1 duplicate skipped)
 ```
+
+## Guided setup
+
+Run `crowstamp setup` in a terminal on each machine. Choose a different name on each. It starts a background node or reuses the one running for this home. It asks before registering the MCP server with a client. In a checkout, substitute `node bin/crowstamp.js` for `crowstamp`.
+
+```sh
+# First machine
+crowstamp setup --label seoul --pair link
+# Second machine
+crowstamp setup --label busan --pair join
+```
+
+Share the private `crowstamp://` link through a trusted channel. Paste it into the second terminal, keep both terminals open and compare the numbers by voice or in person. Confirm only if they match. Each person approves their own peer. If pairing stops after one side approved, inspect `crowstamp peers` and use `crowstamp forget <name>` to undo a partial pairing.
+
+This optional route uses bu-ble for one encrypted code exchange. The link expires in at most ten minutes. It is a secret, so keep it out of shell history and logs. The service sees the network endpoints, a random room and connection timing. Its room metadata can persist after the invite expires. The link cannot reconnect nodes later. For manual pairing without bu-ble use `--pair invite` and `--pair accept`. See [reconnection options](#use-it-between-two-machines).
+
+Once connected, try `crowstamp probe busan`. It sends a fixed, visible note and waits up to ten seconds for the receiving node's arrival receipt. Exit 2 means still waiting. Check `crowstamp delivery --id <id>` before sending again.
+
+For scripts, `crowstamp setup --label seoul --no-stun --no-input --json` asks no questions. Add `--codex` or `--claude` to explicitly register the server using the client CLI. An existing conflicting entry is left alone. Use `--no-start` to prepare a home without launching the node. `crowstamp stop` stops a node. Restart after reboot with `crowstamp setup --no-input`. For a manual pairing in scripts, keep `--json` output private because it may include the requested code.
 
 ## Use it between two machines
 
@@ -314,11 +333,11 @@ Four runnable examples ship in `examples/`: in a clone at `examples/`, in an ins
 - **The control name can be taken.** Any local user can create the node's control name while it is free. A process that holds it keeps the node from starting, and the clients refuse to talk to it. Without the token it cannot pose as the node or learn anything from the clients.
 - **`forget` is one-sided.** The other node keeps the peer. On this node the forgotten peer's label stays taken once it has sent changes.
 - **One version per machine.** Stop the node with `crowstamp stop` before you upgrade, and restart agent clients afterwards, so that the CLI, the MCP adapter and the node are the same version (see [CHANGELOG.md](CHANGELOG.md)).
-- **No service mode.** The node runs in a terminal. Nothing registers it with the operating system.
+- **No service mode.** Setup can start a background node. It does not register a login service or restart after a crash.
 
 ## Roadmap
 
-[ROADMAP.md](ROADMAP.md) covers the 0.4.0 experiment, tests on real networks, guided setup, result references, recovery and future protocol work.
+[ROADMAP.md](ROADMAP.md) covers result checks, tests on real networks, recovery and future protocol work.
 
 ## Development
 

@@ -6,7 +6,7 @@ Crowstamp은 서로 다른 기계의 AI 에이전트가 변경을 직접 주고�
 
 '반영'은 받는 에이전트가 스스로 한 보고입니다. Crowstamp은 파일이나 테스트 결과를 들여다보지 않으므로, 반영 기록이 작업을 실제로 했다는 독립된 증명은 아닙니다. Crowstamp이 스스로 보여 줄 수 있는 것은 어느 단계까지 기록이 있는가입니다. 도착 영수증이 아직 없는 변경, 도착했지만 읽지 않은 변경, 읽고 처리하지 않은 변경, 반영 보고가 두 번 온 변경을 가려냅니다. 영수증이 없다는 것은 영수증이 돌아오지 않았다는 뜻일 뿐, 도착하지 않았다는 증거는 아닙니다.
 
-기존 Raven MCP의 새 이름은 **Crowstamp**입니다. 저장소는 `sinsickworks/crowstamp`, 패키지는 `@sinsickworks/crowstamp`, 명령은 `crowstamp`입니다. 이 문서는 0.3.1을 기준으로 합니다. 0.3.1은 0.3.0의 동작을 유지하고 두 기기의 검증 기록과 회귀 테스트를 추가했습니다. [체험 페이지](https://sinsickworks.github.io/crowstamp/?lang=ko)에서 설치 없이 메시지 한 건의 기록을 볼 수 있습니다.
+기존 Raven MCP의 새 이름은 **Crowstamp**입니다. 저장소는 `sinsickworks/crowstamp`, 패키지는 `@sinsickworks/crowstamp`, 명령은 `crowstamp`입니다. 이 문서는 0.4.0 개발판 기준입니다. [체험 페이지](https://sinsickworks.github.io/crowstamp/?lang=ko)에서 설치 없이 메시지 한 건의 기록을 볼 수 있습니다.
 
 - **자동 테스트**는 한 기계에서 노드 두세 개와 MCP SDK 클라이언트를 띄웁니다. 0.3.0으로는 Windows PC와 별도 Linux 기기에서도 저장 직후 중단, 재시도, 재연결 등 8가지 경우를 두 번씩 확인했습니다.
 - **실제 에이전트 인계**도 같은 두 기기에서 한 번 확인했습니다. Codex가 같은 작업을 두 번 요청했습니다. 첫 요청을 저장한 작업자가 보고 전에 종료되자 Claude Code가 시험용 원장을 조회하고 첫 요청은 반영, 두 번째 요청은 중복으로 건너뛰었다고 보고했습니다. 상세 기록은 [검증 문서](VERIFICATION.ko.md)에 있습니다.
@@ -81,6 +81,27 @@ npx @sinsickworks/crowstamp@0.3.1 demo
 - `--keep --dir <새 폴더>`: 두 노드의 폴더를 남겨 직접 들여다봅니다. `--dir`에는 아직 없는 폴더를 줍니다. 그 위 폴더는 있어야 합니다. 이미 있는 폴더는 거부합니다.
 
 ## 3. 두 기계에서 쓰기
+
+### 처음 연결할 때
+
+각 기기에서 `crowstamp setup`을 실행해 서로 다른 이름을 지정하세요. 소스에서는 `crowstamp` 대신 `node bin/crowstamp.js`를 씁니다. 기존 노드는 그대로 사용하고 꺼져 있으면 백그라운드로 시작합니다. Codex나 Claude Code에 MCP 서버를 등록할 때는 먼저 묻습니다.
+
+```sh
+# PC에서
+crowstamp setup --label seoul --pair link
+# 홈서버에서
+crowstamp setup --label busan --pair join
+```
+
+PC에 표시된 비공개 링크를 홈서버의 입력 질문에 붙여 넣습니다. 두 창을 열어 두고 별도 채널에서 안전 번호를 대조하세요. 일치할 때만 양쪽에서 `yes`를 입력합니다. 한쪽에서만 승인하고 중단했다면 `crowstamp peers`로 확인한 뒤 필요하면 `crowstamp forget <이름>`으로 해제하세요.
+
+링크는 최대 10분 동안 한 번만 쓸 수 있습니다. URL을 공개하거나 명령 기록에 남기지 마세요. bu-ble은 암호화된 연결 정보만 중개합니다. 접속 주소와 시각이 서비스에 보이고 방 메타데이터는 남을 수 있습니다. 첫 연결 후 자동 재연결에는 별도 릴레이가 필요합니다. bu-ble 없이 연결하려면 `--pair invite`와 `--pair accept`를 선택하세요.
+
+PC에서 `crowstamp probe busan`을 실행하면 상대 받은편지함에 시험 메시지 한 건이 남습니다. 도착이 확인되면 종료 코드 0, 10초 동안 확인되지 않으면 2입니다. 에이전트가 읽었는지는 `crowstamp delivery`에서 확인합니다.
+
+스크립트에서는 `--no-input --json`을 쓰고 등록할 클라이언트만 `--codex` 또는 `--claude`로 지정하세요. 다른 설정이 같은 이름을 사용 중이면 덮어쓰지 않습니다. `--no-start`는 기기를 준비만 합니다. 재부팅 뒤에는 `crowstamp setup --no-input`으로 다시 시작합니다.
+
+### 수동 연결
 
 실제 컴퓨터 두 대 사이에서 두 번 실행해 봤습니다. 확인한 것과 확인하지 않은 것은 [VERIFICATION.ko.md](VERIFICATION.ko.md)에 있습니다.
 
