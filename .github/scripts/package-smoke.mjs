@@ -20,7 +20,7 @@ let node = null;
 try {
   const [packed] = JSON.parse(execSync(`npm pack --json --pack-destination "${work}"`, { cwd: root, encoding: 'utf8' }));
   const files = packed.files.map(file => file.path);
-  for (const file of ['setup', 'setup-node', 'setup-clients', 'setup-prompt', 'pair-link']) {
+  for (const file of ['setup', 'setup-node', 'setup-clients', 'setup-prompt', 'pair-link', 'tasks', 'after-reports', 'handoff-demo']) {
     assert.ok(files.includes(`src/${file}.js`), `Missing ${file}.js`);
   }
   for (const needed of ['package.json', 'bin/crowstamp.js', 'bin/raven.js', 'src/index.js', 'src/demo.js', 'src/cluster.js', 'src/order.js', 'src/doctor.js', 'src/recovery.js', 'src/result.js', 'examples/result-restart.js', 'examples/observe-sqlite.js', 'README.md', 'CHANGELOG.md', 'LICENSE']) {
@@ -53,6 +53,15 @@ try {
 
   // The restart example, from the installed package: real nodes, a killed worker and SQLite.
   if (await import('node:sqlite').then(() => true, () => false)) {
+    assert.ok(files.includes('examples/verify-handoff.js'));
+    const handoff = JSON.parse(execSync('npx --no-install crowstamp demo --handoff --json', {
+      cwd: project, encoding: 'utf8', timeout: 120_000
+    }));
+    assert.equal(handoff.before.verdict, 'not-established');
+    assert.equal(handoff.after.verdict, 'committed-once');
+    assert.equal(handoff.counter, 1);
+    assert.equal(handoff.thread.attempts.length, 2);
+    console.log('installed task demo: two attempts, one counter increment');
     const example = path.join('node_modules', ...pkg.name.split('/'), 'examples', 'result-restart.js');
     const { ok, results } = JSON.parse(execFileSync(process.execPath, [example, '--json'], { cwd: project, encoding: 'utf8', timeout: 120_000 }));
     assert.equal(ok, true);
@@ -62,7 +71,7 @@ try {
   } else console.log('installed result example: skipped, this Node.js has no node:sqlite');
 
   // The library, by its package name.
-  const wanted = ['connectControl', 'CrowstampNode', 'RavenNode', 'createCrowstampServer', 'createRavenServer', 'serveCrowstamp', 'serveRaven', 'createRelay', 'judge', 'whyNotApplied', 'parseObservation', 'judgeResult', 'formatResult', 'EXIT'];
+  const wanted = ['connectControl', 'CrowstampNode', 'RavenNode', 'createCrowstampServer', 'createRavenServer', 'serveCrowstamp', 'serveRaven', 'createRelay', 'judge', 'whyNotApplied', 'parseObservation', 'judgeResult', 'checkTask', 'checkAfterReports', 'formatResult', 'EXIT'];
   const probe = `const m = await import(${JSON.stringify(pkg.name)}); console.log(${JSON.stringify(wanted)}.filter(name => !(name in m)).join(','));`;
   const missing = execFileSync(process.execPath, ['--input-type=module', '-e', probe], { cwd: project, encoding: 'utf8' }).trim();
   assert.equal(missing, '', `missing exports: ${missing}`);

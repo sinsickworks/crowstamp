@@ -1,9 +1,9 @@
 # Crowstamp
 [![CI](https://github.com/sinsickworks/crowstamp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sinsickworks/crowstamp/actions/workflows/ci.yml)
 
-**Direct messages between AI agents on different machines over WebRTC, with a record of how far each one got: arrived, read, and what the receiving agent reported doing with it.**
+**Hand a task to an AI agent on another machine over WebRTC. Follow its receipts, recover unfinished work and check the reported result.**
 
-[Try the interactive demo](https://sinsickworks.github.io/crowstamp/) · [Run the local demo](#demo) · [Install](#install) · [Moving from Raven](#moving-from-raven)
+[Try the interactive demo](https://sinsickworks.github.io/crowstamp/) · [Run the local demo](#demo) · [Try a handoff](#hand-off-a-task) · [Install](#install) · [Moving from Raven](#moving-from-raven)
 
 [SINSICK LABS (신식자동업)](https://labs.sinsickworks.com/opensource/) develops Crowstamp as an open-source MCP tool. It was previously called **Raven MCP**. Your node, paired peers and message history carry over.
 
@@ -34,7 +34,7 @@ Receipts are only as reliable as the other node and the person who runs it. They
 
 ## Status
 
-Crowstamp is experimental. The 0.4.0 development build adds [guided setup](#guided-setup), private invitations and a first-message test. Check `crowstamp --version` before trying a new command. See the [changelog](CHANGELOG.md).
+Crowstamp is experimental. The 0.5.0 development build includes [guided setup](#guided-setup) from 0.4.0 and [task handoffs](#hand-off-a-task). Check `crowstamp --version` on both machines. To try unreleased commands in a checkout, run `npm ci` and use `node bin/crowstamp.js` in place of `crowstamp`. See the [changelog](CHANGELOG.md).
 
 **Shipped**
 
@@ -48,6 +48,7 @@ Crowstamp is experimental. The 0.4.0 development build adds [guided setup](#guid
 
 **How it has been checked**
 
+- **0.5.0 development build, 2026-12-30.** Codex on Windows sent a synthetic task to a separate Linux machine. A scripted worker wrote to SQLite and was killed before reporting. After a retry, Claude Code checked the thread and a read-only ledger, reported the first attempt applied, skipped the duplicate and replied. A fresh read found one entry. See the [verification record](VERIFICATION.ko.md).
 - **0.3.0 on two machines, 2026-12-29.** We ran eight synthetic cases twice between Windows and Linux over a direct WebRTC link. A worker stopped after committing to SQLite. Retrying produced two commits without a guard and one with a guard. In a separate handoff, Codex sent two requests for the same operation. After a scripted worker committed once and stopped, Claude Code read the ledger through a test tool and reported the first request applied and the second skipped. The balance and ledger still showed one debit. See the [verification record](VERIFICATION.ko.md).
 - **0.3.0 local tests, 2026-12-29.** On Windows with Node 24 and 22 and on WSL Ubuntu with Node 22, all 39 end-to-end tests and an install of the packed build passed. In the restart example, changes that were each reported `applied` once had reached the database zero, one or two times, and `crowstamp result` told them apart. All of this ran on one PC with one clock. See the [test commands and scope](VERIFICATION.ko.md).
 - **0.2.0 local tests, 2026-12-28.** On Windows with Node 24 and WSL Ubuntu with Node 22, all 34 end-to-end tests and the clean package install passed. With the local relay stopped, an existing link still delivered a message. After the receiving node also stopped, the next message waited and reached its inbox once after reconnection. See the [test commands and scope](VERIFICATION.ko.md).
@@ -104,7 +105,7 @@ In a clone, use `node bin/crowstamp.js` in place of `crowstamp`.
 4. Update your [MCP launch command](#give-an-agent-access) and restart clients. An existing server key such as `raven` can stay. For a global install the package directory changes too. The old `bin/raven.js` path remains available in an updated clone.
 5. Once verified, you can uninstall the old global package with `npm uninstall -g @sinsickworks/raven`. There is no need to remove node data. The unscoped npm package `raven-mcp` belongs to a different project.
 
-For library consumers, switch the import to `@sinsickworks/crowstamp`. `RavenNode`, `createRavenServer` and `serveRaven` remain aliases. Pairing codes, relay headers, stored data, JSON schema identifiers and the nine MCP tool names are unchanged. Older nodes can still connect. Upgrade both ends for the new link behavior.
+For library consumers, switch the import to `@sinsickworks/crowstamp`. `RavenNode`, `createRavenServer` and `serveRaven` remain aliases. Pairing codes, relay headers, existing logs and the original nine MCP tool names carry over. Version 0.5.0 adds `thread` and `retry`. Restart the nodes and MCP clients at both ends before starting a tracked task.
 
 ## Demo
 
@@ -143,6 +144,8 @@ This optional route uses bu-ble for one encrypted code exchange. The link expire
 Once connected, try `crowstamp probe busan`. It sends a fixed, visible note and waits up to ten seconds for the receiving node's arrival receipt. Exit 2 means still waiting. Check `crowstamp delivery --id <id>` before sending again.
 
 For scripts, `crowstamp setup --label seoul --no-stun --no-input --json` asks no questions. Add `--codex` or `--claude` to explicitly register the server using the client CLI. An existing conflicting entry is left alone. Use `--no-start` to prepare a home without launching the node. `crowstamp stop` stops a node. Restart after reboot with `crowstamp setup --no-input`. For a manual pairing in scripts, keep `--json` output private because it may include the requested code.
+
+Some terminal hosts close background child processes when the terminal closes. Check `crowstamp status` from a new terminal. Run `crowstamp setup --no-input` again if needed. Setup does not install a system service.
 
 ## Use it between two machines
 
@@ -192,6 +195,49 @@ When a relay is configured, the node waits 1, 2, 4, 8, 16, 32 and then 60 second
 
 A relay outage can leave existing WebRTC links working. The health check only tests `GET /v1/health`. It does not test authenticated mailboxes, STUN, TURN or the path through a firewall.
 
+## Hand off a task
+
+Try `crowstamp demo --handoff` with Node.js 22.13 or later. Two local nodes and scripted MCP clients use a temporary SQLite counter. The first session exits just after the write. Its replacement checks the ledger, reports the original attempt and skips the retry. The independent check changes from `not-established` to `committed-once`. The example uses a unique key and a transaction in the target database.
+
+With two paired 0.5.0 nodes, ask the agents to use these MCP calls. The IDs below are examples.
+
+| Where | Call | What to look for |
+| --- | --- | --- |
+| PC | `send({to:"busan", kind:"task", text:"Check the build."})` | The first request ID, e.g. `seoul#1`, is also the task ID. |
+| Server | `inbox({})` | The next session gets unfinished work again. For `resumed` or `retryOf`, check the target before repeating any work. |
+| Server | `apply({id:"seoul#1", artifact:{run:"ci-42", tests:"passed"}})` | Report what happened only after checking the run. A duplicate can use `skip` with reason `duplicate`. |
+| Server | `send({to:"seoul", replyTo:"seoul#1", text:"Build checked."})` | The answer stays in the same thread. Each side can answer a message it received. |
+| PC | `thread({})` then `thread({id:"seoul#1"})` | Find recent tasks and inspect the attempts, answers and reported references. Read the answer with `inbox`. |
+
+Keep calling `checkpoint` at the end of each session. A message does not launch a worker or grant permission to run code.
+
+```sh
+crowstamp thread
+crowstamp thread seoul#1 --json
+crowstamp result --task seoul#1
+crowstamp result --task seoul#1 --observed observed.json --source orders-db
+```
+
+`thread` lists tasks by most recent message on this node. `open` counts messages without a clean applied or skipped outcome, including flagged deliveries. Check `skipped` and `failedTests` separately. A task ID, attempt ID or answer ID opens the same thread. Both views omit bodies and leave the inbox untouched. Use `next` as `--offset` for another page of up to 50 items.
+
+**A retry can repeat real work.** Only when a new attempt is intended, use `crowstamp retry seoul#1` or `retry({id:"seoul#1"})`. It creates a new ID with the same peer, task and request text. The limit is 16 attempts including the first. Reconnecting can resend the same ID automatically. Ordinary `refs` and identical text never add an attempt. Start a fresh task after upgrading an older peer. Older peers can receive plain requests and cannot handle tracked replies or retries.
+
+If any attempt has no arrival receipt yet, `retry` refuses to make another copy. Check `delivery` and reconnect. If `heldByOtherSession` lists another worker's attempt, coordinate before acting. This warning describes what the node can see at that moment. Protect real effects in the target store with a transaction and an operation key.
+
+### Check a reported build
+
+`apply` can carry a full lowercase Git commit ID (40 or 64 hex digits), a short run ID, or both. A run can include `tests` set to `passed` or `failed`. Use public identifiers only. They travel in receipts and persist in logs. Treat them as claims.
+
+A zero exit from `delivery` covers the delivery outcome. It can include a skipped request or an applied request with failing tests. Inspect the reported run and verify it independently before relying on a build.
+
+Copy the `artifact` object with all three fields from `thread --json` into `report.json`. Obtain the record for that exact run independently from your CI and keep it outside the repository. The [example](examples/verify-handoff.js) describes the `crowstamp.test-record/1` format and exit codes.
+
+```sh
+node examples/verify-handoff.js --repo ./checkout --report report.json --record ../trusted-run.json --require-head
+```
+
+The example reads a local Git object and compares the record. It never fetches the commit or runs its tests. It trusts the record's origin and its `clean` field. `--require-head` checks the checkout's HEAD. Local edits are outside this check.
+
 ## Check a result
 
 `applied` is what the receiving agent said. Since 0.3.0, you can run `crowstamp result` to compare that report with what the receiver's own store recorded. Use it only where one commit is the right answer. Nothing runs it for you.
@@ -215,7 +261,9 @@ node examples/result-restart.js                                         # in a c
 node node_modules/@sinsickworks/crowstamp/examples/result-restart.js    # in a project that installed the package
 ```
 
-**You say what belongs together.** Name the operation and list every change that asked for it, resends included. Without an observation the command prints the window that one has to cover. In a checkout, use `node bin/crowstamp.js result`.
+**Choose the operation.** For a tracked task, `result --task seoul#1` uses the first request ID as the operation and includes the explicit retries. Record that ID as `operation` in the target store and each request's ID as `attempt`. The sender checks for changes during the read. A file alone cannot establish when it was read.
+
+For an existing operation key, name the operation and list every request yourself, including new attempts. Without an observation the command prints the window that one has to cover. In a checkout, use `node bin/crowstamp.js result`.
 
 ```sh
 crowstamp result seoul#5 seoul#6 --operation invoice-5
@@ -287,7 +335,7 @@ Add Crowstamp to the agent client's MCP servers. This form starts the server wit
 
 Tell the agent to call `inbox` when each session starts, to call `apply` or `skip` for each change it read, and to call `checkpoint` when it is done. The demo's bug is a session that skips the first step. From 0.1.2, `apply` and `skip` are refused for a change that this session did not read through `inbox`.
 
-Tools: `send`, `inbox`, `apply`, `skip`, `checkpoint`, `wait`, `status`, `delivery`, `why_not_applied`.
+The eleven tools are `send`, `inbox`, `apply`, `skip`, `checkpoint`, `wait`, `status`, `delivery`, `why_not_applied`, `thread` and `retry`.
 
 ## Library
 
@@ -300,12 +348,15 @@ process.exitCode = EXIT[why.status];
 control.close();
 ```
 
-Four runnable examples ship in `examples/`: in a clone at `examples/`, in an installed package at `node_modules/@sinsickworks/crowstamp/examples/`.
+Find the examples in `examples/` in a clone or `node_modules/@sinsickworks/crowstamp/examples/` in an installed package.
 
 - `scripted-agent.js --home <node home> [--once]`: a program that acts as the agent.
 - `delivery-gate.js --peer <name> [--home <node home>]`: uses the verdict as an exit code.
 - `result-restart.js [--json]`: the seven cases behind [Check a result](#check-a-result), with real nodes and SQLite.
 - `observe-sqlite.js --db <file> --operation <key>`: the reader that example uses. Copy it and change the queries for your store.
+- `verify-handoff.js` checks a reported commit and test run against a trusted local record.
+
+For a live check, `checkTask({home, id, source, read})` asks the sending node for the task's attempts before and after the read. Your trusted `read({ticket, operation, receiver, source, revision})` must open a fresh snapshot and return `{ticket, observation}` with the original JSON text or bytes. A null ticket can only establish duplicates. A stale ticket or a new attempt during the read leaves the result pending. A reader can still label cached data with the new ticket. A lagging replica can miss a write. Keep the existing clock and coverage checks. See [the local example](src/handoff-demo.js) and [the lower-level checkAfterReports API](src/after-reports.js).
 
 `CrowstampNode`, `createRelay`, `judge` and `whyNotApplied` are exported too. So are `parseObservation`, `judgeResult` and `formatResult`. They take the facts that an `admin` connection returns for `control.call('attempts', { ids: ['seoul#5', 'seoul#6'] })`.
 

@@ -2,14 +2,14 @@
 
 This file separates what Crowstamp does today from what is only planned. Everything under "Planned" is unbuilt unless it says otherwise. The order is the intended order of work, not a schedule, and no item has a date. A version number names the release an item is meant for, not a date.
 
-Last updated for the 0.4.0 development build.
+Last updated for the 0.5.0 development build. The 0.4.0 and 0.5.0 entries below describe the development tree.
 
 ## What stays the same
 
 These hold for every item below.
 
 - **Crowstamp stands alone.** The core is a node, a CLI for people and an MCP server for agents. It needs no account and no service run by anyone else.
-- **People pair, by hand.** Two people exchange codes and compare a safety number. Agents can only reach peers that a person paired.
+- **People pair, by hand.** People exchange codes or a private link and compare a safety number. Agents can only reach peers that a person paired.
 - **Servers are optional and self-hosted.** A relay only helps two paired nodes reconnect. It never carries changes and cannot read what it stores.
 - **Trust and addresses are separate.** Keys pinned at pairing decide who a peer is. Network addresses only say where to reach it, and learning an address never grants trust.
 
@@ -64,14 +64,15 @@ This patch documents the two-machine runs and adds regression tests in the repos
 
 Guided setup starts a node, pairs it by code or a one-use bu-ble link, and can register an MCP server with Codex and Claude Code. A probe checks actual arrival. No login service is installed.
 
-## Under test for 0.5.0
+## Changes in 0.5.0
 
-Two questions guide the next result checks. The experiment runs from a checkout only. The released CLI, the nine MCP tools and the observation format are unchanged.
+The [handoff workflow](README.md#hand-off-a-task) keeps a task visible from the original request through replies and retries, even after a session or node restarts. The first request ID becomes the operation key. Plain references stay separate.
 
-- **Was the store read after the final report?** The sender asks a trusted reader for a new snapshot with a one-time request ID. In [the experiment](scripts/after-reports.js) a response from a previous request leaves the check pending. A reader that labels cached data with the new ID still defeats the check. Test how a reader can tie the request to a new database read before relaxing any clock checks.
-- **Did the attempts change during the read?** The experiment asks for the explicitly listed attempts again. If a resend was added, one commit cannot settle the operation. Still open is how to record an operation key at send time and recover the list after a restart. Ordinary references can mean many things and must stay separate.
+- `thread` lists recent tasks, requests, answers and reported references. `retry` explicitly asks for a new attempt. The inbox calls attention to a retry or a request left open by a previous session.
+- `apply` can report a commit and a test run. The [Git example](examples/verify-handoff.js) compares them against an independently obtained test record.
+- `result --task` finds attempts from the sender's history. [checkTask](src/after-reports.js) also asks a trusted reader for a fresh snapshot. A stale request ID or a new retry during the read keeps the check pending. A reader that puts a fresh ID on cached data can still mislead the check.
 
-Run `node --test test/unit/after-reports.test.js` to replay recorded inputs and try the counterexamples locally.
+Run `node bin/crowstamp.js demo --handoff` with Node.js 22.13 or later. Run `node --test test/unit/after-reports.test.js` to replay the counterexamples and `node scripts/soak-handoff.js --rounds 60` to exercise session loss, queued retries and reconnects on one pair of temporary nodes.
 
 ## Planned
 
@@ -87,7 +88,7 @@ The 2026-12-24 tests included one direct connection from a phone hotspot to home
 
 Results go into the verification record with dates, versions and the cases that did not work.
 
-### 2. Setup and running as a service
+### 2. Running as a service (0.6.0 direction)
 
 Ideas, with names that may change:
 
@@ -95,8 +96,8 @@ Ideas, with names that may change:
 
 ### 3. Result evidence and recovery
 
-- **Result references.** Let an `apply` report carry a reference that the sender can check for itself, such as a commit ID, a file digest or a test run ID. Crowstamp would carry and display the reference. Checking it would still be up to the sender, and Crowstamp would still not inspect the receiver's work.
-- **A window that does not depend on clocks.** The experiment above still needs trustworthy coverage from the beginning of the operation and a way to tell how far the store has caught up. A new read of a lagging replica can still miss a commit.
+- **Result references.** Explore file digests and independent readers for other stores.
+- **A window that does not depend on clocks.** The live check still needs trustworthy coverage from the beginning of the operation and a way to tell how far the store has caught up. A new read of a lagging replica can still miss a commit.
 - **More than one store or receiver** for one operation. Today each needs its own check.
 - **Recovery.** Clear, tested steps for the bad days: a node's home is lost or damaged, a log has a broken entry, a machine is replaced, or a peer must be paired again without losing its history. This includes compacting the evidence log, which today only grows.
 
@@ -115,7 +116,7 @@ The conditions for building either step:
 - **Private and expiring.** A link or an entry is visible only to the people or peers it is meant for and disappears after a short time. There are no public Pops: nothing about a node is listed in the open.
 - **Addresses only.** Discovery may tell a node where a peer is. It never decides who a peer is. Identity is checked by people, through pinned keys and the safety number, and nothing that discovery delivers can pair a node on its own or replace a peer's keys.
 
-### 5. Multi-peer delivery
+### 5. Multi-peer delivery (0.7.0 direction)
 
 A node can already pair with several peers, but each change goes to exactly one of them. Later work: one change addressed to several peers, with a verdict per receiver and a combined view.
 

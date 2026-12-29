@@ -6,7 +6,9 @@ Crowstamp은 서로 다른 기계의 AI 에이전트가 변경을 직접 주고�
 
 '반영'은 받는 에이전트가 스스로 한 보고입니다. Crowstamp은 파일이나 테스트 결과를 들여다보지 않으므로, 반영 기록이 작업을 실제로 했다는 독립된 증명은 아닙니다. Crowstamp이 스스로 보여 줄 수 있는 것은 어느 단계까지 기록이 있는가입니다. 도착 영수증이 아직 없는 변경, 도착했지만 읽지 않은 변경, 읽고 처리하지 않은 변경, 반영 보고가 두 번 온 변경을 가려냅니다. 영수증이 없다는 것은 영수증이 돌아오지 않았다는 뜻일 뿐, 도착하지 않았다는 증거는 아닙니다.
 
-기존 Raven MCP의 새 이름은 **Crowstamp**입니다. 저장소는 `sinsickworks/crowstamp`, 패키지는 `@sinsickworks/crowstamp`, 명령은 `crowstamp`입니다. 이 문서는 0.4.0 개발판 기준입니다. [체험 페이지](https://sinsickworks.github.io/crowstamp/?lang=ko)에서 설치 없이 메시지 한 건의 기록을 볼 수 있습니다.
+기존 Raven MCP의 새 이름은 **Crowstamp**입니다. 저장소는 `sinsickworks/crowstamp`, 패키지는 `@sinsickworks/crowstamp`, 명령은 `crowstamp`입니다. 이 문서는 0.5.0 개발판 기준입니다. [체험 페이지](https://sinsickworks.github.io/crowstamp/?lang=ko)에서 설치 없이 메시지 한 건의 기록을 볼 수 있습니다.
+
+**처음이라면** 개발판 소스에서 `npm ci`를 실행한 뒤 `node bin/crowstamp.js demo --handoff`를 실행하세요. Node.js 22.13 이상에서 동작합니다. 설치한 패키지를 쓸 때는 먼저 `crowstamp --version`으로 두 기기의 버전을 확인하세요. [첫 연결](#처음-연결할-때)은 0.4.0부터, [작업 인계](#작업-인계)는 0.5.0부터 쓸 수 있습니다.
 
 - **자동 테스트**는 한 기계에서 노드 두세 개와 MCP SDK 클라이언트를 띄웁니다. 0.3.0으로는 Windows PC와 별도 Linux 기기에서도 저장 직후 중단, 재시도, 재연결 등 8가지 경우를 두 번씩 확인했습니다.
 - **실제 에이전트 인계**도 같은 두 기기에서 한 번 확인했습니다. Codex가 같은 작업을 두 번 요청했습니다. 첫 요청을 저장한 작업자가 보고 전에 종료되자 Claude Code가 시험용 원장을 조회하고 첫 요청은 반영, 두 번째 요청은 중복으로 건너뛰었다고 보고했습니다. 상세 기록은 [검증 문서](VERIFICATION.ko.md)에 있습니다.
@@ -56,7 +58,7 @@ node bin/crowstamp.js --version
 4. 아래 MCP 설정의 실행 명령이나 절대 경로를 갱신하고 클라이언트를 다시 시작합니다. 기존 설정 키 `raven`은 유지할 수 있습니다. 복제본 안의 `bin/raven.js`도 계속 작동합니다. 전역 설치는 패키지 폴더명까지 바뀝니다.
 5. 확인을 마치고 예전 전역 패키지가 더 필요 없으면 `npm uninstall -g @sinsickworks/raven`으로 제거할 수 있습니다. npm의 `raven-mcp`는 다른 프로젝트입니다.
 
-기존 키와 짝, 메시지, 판정 기록, 페어링 코드 형식과 MCP 도구 9개를 유지합니다. 양쪽 모두 업그레이드하면 새 연결에서 상대 노드가 준비될 때까지 기다린 뒤 메시지를 보냅니다.
+기존 키와 짝, 메시지, 판정 기록, 페어링 코드 형식과 MCP 도구 9개를 유지합니다. 0.5.0에서 `thread`와 `retry`를 추가했습니다. 양쪽 노드와 MCP 클라이언트를 모두 재시작하고 새 작업을 시작하세요.
 
 ## 2. 데모(한 기계, 약 10초)
 
@@ -100,6 +102,8 @@ PC에 표시된 비공개 링크를 홈서버의 입력 질문에 붙여 넣습�
 PC에서 `crowstamp probe busan`을 실행하면 상대 받은편지함에 시험 메시지 한 건이 남습니다. 도착이 확인되면 종료 코드 0, 10초 동안 확인되지 않으면 2입니다. 에이전트가 읽었는지는 `crowstamp delivery`에서 확인합니다.
 
 스크립트에서는 `--no-input --json`을 쓰고 등록할 클라이언트만 `--codex` 또는 `--claude`로 지정하세요. 다른 설정이 같은 이름을 사용 중이면 덮어쓰지 않습니다. `--no-start`는 기기를 준비만 합니다. 재부팅 뒤에는 `crowstamp setup --no-input`으로 다시 시작합니다.
+
+일부 터미널 앱은 창을 닫으면 백그라운드 노드도 종료합니다. 새 터미널에서 `crowstamp status`를 확인하세요. 종료된 노드는 `crowstamp setup --no-input`으로 복구할 수 있습니다. 자동 시작 서비스는 아직 제공하지 않습니다.
 
 ### 수동 연결
 
@@ -188,6 +192,40 @@ pass는 "상대 에이전트가 그렇게 보고했다"는 뜻입니다. 작업 
 
 원인은 상대 노드가 보낸 기록이 뒷받침할 때만 붙습니다. 예: "1번 세션은 받은편지함을 읽었는데 2번 세션은 읽지 않았다". 도착 영수증이 없다는 사실만으로 "전송 실패"라고 하지 않습니다.
 
+### 작업 인계
+
+개발판의 `crowstamp demo --handoff`는 로컬에서 두 노드와 SQLite를 사용합니다. 첫 세션에서 카운터를 올린 뒤 보고 전에 중단합니다. 다음 세션은 원장을 먼저 조회하고 원본에 반영을 보고한 뒤 중복 요청을 건너뜁니다. 마지막으로 원장을 다시 읽어 카운터가 1인지 확인합니다.
+
+실제로 PC와 홈서버에서 쓸 때는 서로 다른 이름으로 짝을 맺고 양쪽에서 에이전트를 실행하세요. 메시지가 도착해도 에이전트가 저절로 실행되지는 않습니다.
+
+1. PC 에이전트가 `send({to:"busan", kind:"task", text:"빌드 결과 확인"})`을 호출합니다. 첫 요청 ID(예를 들어 `seoul#1`)가 작업 ID입니다.
+2. 홈서버 에이전트가 `inbox`로 요청을 읽습니다. 이전 세션이 읽고 보고를 남기지 않았다면 `resumed`가 표시됩니다. `resumed` 또는 `retryOf`가 있으면 같은 일이 이미 처리됐는지 대상 저장소부터 확인하세요.
+3. 처리한 쪽은 `apply({id:"seoul#1", artifact:{run:"ci-42", tests:"passed"}})`로 결과를 보고할 수 있습니다. 중복이라면 `skip`을 쓰고 사유에 `duplicate`를 적습니다. 답장은 `send({to:"seoul", replyTo:"seoul#1", text:"빌드 확인 완료"})`로 보냅니다.
+4. PC 에이전트는 `inbox`로 답장을 읽고 처리합니다. 양쪽 모두 세션이 끝나기 전에 `checkpoint`를 호출하세요.
+
+```sh
+crowstamp thread
+crowstamp thread seoul#1 --json
+crowstamp result --task seoul#1
+crowstamp result --task seoul#1 --observed observed.json --source orders-db
+```
+
+`thread`는 ID를 생략하면 최근 메시지가 있는 작업부터 보여 줍니다. `open`은 반영·건너뜀 처리가 확인되지 않았거나 이상이 있는 메시지 수입니다. 요청, 재시도, 답장 중 어느 ID를 넣어도 같은 작업의 기록이 나옵니다. 본문은 보여 주지 않고 읽음 처리도 하지 않습니다. 다음 페이지는 `next` 값을 `--offset`에 넣어 확인합니다. MCP에서도 `thread({})`와 `thread({id:"seoul#1"})`를 씁니다.
+
+**새 시도가 필요할 때만** `crowstamp retry seoul#1` 또는 MCP `retry({id:"seoul#1"})`를 쓰세요. 같은 상대에게 같은 내용으로 새 요청을 보냅니다. 첫 요청을 포함해 최대 16회입니다. 연결이 복구되면서 같은 메시지 ID로 다시 전송되는 경우는 시도 횟수가 늘지 않습니다. 같은 문장을 새로 쓰거나 `refs`만 추가해도 기존 작업에 합쳐지지 않습니다.
+
+도착 영수증을 받지 못한 요청이 있으면 `retry`가 새 요청을 거부합니다. 먼저 `delivery`와 연결을 확인하세요. `heldByOtherSession`에 다른 세션이 읽은 요청이 나오면 그 세션과 처리 여부를 확인하세요. 이 표시는 동시 실행을 막지 않습니다. 실제 중복 방지에는 대상 저장소의 작업 키와 트랜잭션이 필요합니다.
+
+`delivery`의 종료 코드 0은 전달 상태에 관한 판정입니다. 사유가 있어 건너뛴 경우나 테스트 실패를 보고한 경우도 포함합니다. `thread`의 `skipped`와 `failedTests`를 확인하고, 해당 작업에서 건너뛴 이유와 실행 결과를 확인하세요.
+
+`artifact`에는 전체 Git 커밋 ID(소문자 16진수 40자 또는 64자), 실행 ID(`run`) 중 하나 이상을 적습니다. `tests`에는 실행 ID와 함께 `passed` 또는 `failed`를 적습니다. 영수증과 기록에 남는 값이므로 비밀 정보를 넣지 마세요. 세 필드가 모두 있다면 `artifact` 객체만 `report.json`으로 저장하고 [검증 예제](examples/verify-handoff.js)를 실행할 수 있습니다.
+
+```sh
+node examples/verify-handoff.js --repo ./checkout --report report.json --record ../trusted-run.json --require-head
+```
+
+`--record`에는 직접 신뢰하는 CI에서 따로 받은 `crowstamp.test-record/1` 파일을 지정하세요. 저장소 밖에 두어야 합니다. 예제는 해당 커밋이 로컬에 있는지와 동일한 실행의 기록이 보고와 일치하는지를 확인합니다. `--require-head`는 HEAD도 비교합니다. 테스트를 재실행하지 않으며, 기록을 작성한 주체나 작업 폴더의 수정 사항까지 확인하지는 못합니다.
+
 ### 결과 확인
 
 에이전트가 반영을 한 번 보고해도 실제 저장은 0번일 수도, 2번일 수도 있습니다. 저장한 직후 보고하기 전에 멈추면 다음 세션이 같은 일을 다시 하기 때문입니다. 같은 요청을 새 변경으로 다시 보내면 전달은 둘 다 pass인데 저장은 두 번 될 수 있습니다. `crowstamp result`는 받는 쪽 저장소를 관측한 파일과 대조해 이런 경우를 가려냅니다.
@@ -199,7 +237,7 @@ node examples/result-restart.js                                         # 저장
 node node_modules/@sinsickworks/crowstamp/examples/result-restart.js    # 패키지를 설치한 프로젝트에서
 ```
 
-직접 쓸 때는 작업 이름과, 그 작업을 요청한 변경을 다시 보낸 것까지 **모두** 적습니다. 소스에서 실행할 때는 `node bin/crowstamp.js result`를 씁니다.
+추적 중인 작업에는 `result --task seoul#1`을 씁니다. 저장소의 `operation`은 첫 요청 ID, 각 `attempt`는 해당 요청 ID여야 합니다. 답장은 시도 횟수에서 제외합니다. 별도 작업 이름으로 관리한다면 다음처럼 모든 요청 ID를 직접 지정하세요. 소스에서는 `node bin/crowstamp.js result`를 씁니다.
 
 ```sh
 crowstamp result seoul#5 seoul#6 --operation invoice-5                             # 어느 기간을 관측해야 하는지 표시
@@ -262,7 +300,7 @@ import { connectControl, EXIT } from '@sinsickworks/crowstamp';
 - `result-restart.js [--json]`는 실제 노드 두 개와 SQLite로 [결과 확인](#결과-확인)의 일곱 가지 경우를 실행합니다.
 - `observe-sqlite.js --db <파일> --operation <작업>`은 위 예제가 쓰는 관측기입니다.
 
-`CrowstampNode`, `createRelay`, `judge`, `whyNotApplied`도 가져다 쓸 수 있습니다. 0.3.0부터 `parseObservation`, `judgeResult`, `formatResult`도 제공합니다.
+`CrowstampNode`, `createRelay`, `judge`, `whyNotApplied`도 가져다 쓸 수 있습니다. 0.3.0부터 `parseObservation`, `judgeResult`, `formatResult`도 제공합니다. 0.5.0의 `checkTask`와 `checkAfterReports`는 신뢰하는 관측기가 새로 조회한 결과를 검사합니다. [호출 예제](src/handoff-demo.js)를 참조하세요.
 
 ## 7. 문제 해결
 

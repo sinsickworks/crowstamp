@@ -159,7 +159,7 @@ export async function runSetup(
     const state = await ensureNode({ home, admin, start: !values['no-start'], env, timeoutMs: startTimeoutMs, spawnNode });
     report.node.state = state;
     if (state === 'running') say('The node is running.');
-    if (state === 'started') say(`Started the node in the background. It runs until ${command('stop')} or until this machine restarts; run setup again to start it.`);
+    if (state === 'started') say(`Started the node in the background. It runs until ${command('stop')} or until this machine restarts. Some terminal apps also end it when you close them. Run setup again to start it.`);
     if (state === 'stopped') {
       say('The node is not running (--no-start).');
       next(`Start the node with ${command('up')}.`);

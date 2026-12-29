@@ -15,12 +15,15 @@ import { relayUrl } from './relay.js';
 import { judgeResult, MAX_ATTEMPTS, MAX_OBSERVATION_BYTES, ObservationError, parseObservation, RESULT_KEY } from './result.js';
 import { Store, defaultHome } from './store.js';
 import { TURN_SERVICES } from './turn.js';
+import { formatThread } from './tasks.js';
+import { judgeTaskFile } from './after-reports.js';
 
 const HELP = `crowstamp ${VERSION} - exchange messages between AI agents over WebRTC.
 Track arrival, inbox reads and the outcomes reported by the receiving agent.
 
 Try locally (two temporary nodes, scripted MCP clients, no account):
   crowstamp demo [--ascii] [--json] [--keep] [--dir <new-folder>]
+  crowstamp demo --handoff [--json]  restart, retry and check a SQLite counter (Node 22.13+)
 
 Guided setup:
   crowstamp setup [--label <name>] [--pair none|invite|accept|link|join]
@@ -55,7 +58,13 @@ Look at deliveries (exit code 0 pass, 1 fail, 2 pending, 3 error):
   crowstamp delivery [--peer <name>] [--id <change>]
   crowstamp why <peer> [--since all|last_link|last_session]
 
+Follow a task (kind task in the send tool):
+  crowstamp thread [<change>] [--offset <n>] [--json]   recent tasks or one task with answers
+  crowstamp retry <request>                            send the same task again, with a new ID
+
 Check one operation that should be committed once (same exit codes):
+  crowstamp result --task <change> [--observed <file>|-] [--revision <key>] [--source <name>]
+                                use the first request ID as the operation, include its retries
   crowstamp result <change> [<change> ...] --operation <key> [--observed <file>|-]
                [--revision <key>] [--source <name>]
                                 list every change that asked for the operation;
@@ -83,6 +92,8 @@ const OPTIONS = {
   since: { type: 'string' },
   // "multiple" so that a second value is refused instead of silently replacing the first.
   operation: { type: 'string', multiple: true },
+  task: { type: 'string', multiple: true },
+  offset: { type: 'string' },
   revision: { type: 'string', multiple: true },
   source: { type: 'string', multiple: true },
   observed: { type: 'string', multiple: true },
@@ -97,6 +108,7 @@ const OPTIONS = {
 };
 
 const DEMO_OPTIONS = {
+  handoff: { type: 'boolean' },
   dir: { type: 'string' },
   keep: { type: 'boolean' },
   ascii: OPTIONS.ascii,
@@ -153,7 +165,7 @@ async function admin(home, method, params) {
   }
 }
 
-const RESULT_USAGE = 'Usage: crowstamp result <change> [<change> ...] --operation <key> [--observed <file>|-] [--revision <key>] [--source <name>] [--json] [--ascii]';
+const RESULT_USAGE = 'Usage: crowstamp result <change> [<change> ...] --operation <key> [--observed <file>|-] [--revision <key>] [--source <name>] [--json] [--ascii]\n   or: crowstamp result --task <change> [--observed <file>|-] [--revision <key>] [--source <name>] [--json]';
 
 /** Reads the one observation file an operator named. Errors never repeat its path or content. */
 async function readObservation(file) {
@@ -207,6 +219,11 @@ const commands = {
   },
 
   async demo({ values, args }) {
+    if (values.handoff) {
+      if (args.length || values.keep || values.dir !== undefined || values.ascii) throw new UsageError('Usage: crowstamp demo --handoff [--json]');
+      const { runHandoff } = await import('./handoff-demo.js');
+      return runHandoff(values);
+    }
     if (args.length) throw new UsageError('Usage: crowstamp demo [--ascii] [--json] [--keep] [--dir <new-folder>]');
     const { runDemo } = await import('./demo.js');
     return runDemo(values);
@@ -367,7 +384,7 @@ const commands = {
     if (!peers.length) print('No peers yet. Pair with "crowstamp invite" or "crowstamp accept".');
     for (const peer of peers) {
       const session = peer.session ? `agent session ${peer.session.gen}${peer.session.active ? ' active' : ''}` : 'no agent session seen';
-      print(`${peer.name.padEnd(16)} ${linkText(peer.link, peer.frameOrder).padEnd(28)} ${session.padEnd(26)} safety ${peer.safety}`);
+      print(`${peer.name.padEnd(16)} ${linkText(peer.link, peer.frameOrder).padEnd(28)} ${session.padEnd(26)} safety ${peer.safety}${peer.tasks === false ? '  legacy peer (no task retries)' : ''}`);
     }
     for (const peer of peers) {
       const note = openingNote(peer.name, peer.link);
@@ -418,10 +435,32 @@ const commands = {
     return EXIT[why.status];
   },
 
+  async thread({ home, values, args }) {
+    const offset = values.offset ?? '0';
+    if (args.length > 1 || (args.length && !CHANGE_ID.test(args[0])) || !/^\d{1,9}$/.test(offset) ||
+        Object.keys(values).some(key => !['home', 'json', 'offset'].includes(key))) {
+      throw new UsageError('Usage: crowstamp thread [<change>] [--offset <n>] [--json]');
+    }
+    const result = assertNoLeaks(await admin(home, 'thread', { id: args[0], offset: Number(offset) }));
+    if (values.json) json(result);
+    else print(formatThread(result));
+    return EXIT.pass;
+  },
+
+  async retry({ home, values, args }) {
+    if (args.length !== 1 || !CHANGE_ID.test(args[0]) || Object.keys(values).some(key => !['home', 'json'].includes(key))) {
+      throw new UsageError('Usage: crowstamp retry <request> [--json]');
+    }
+    const result = assertNoLeaks(await admin(home, 'retry', { id: args[0] }));
+    if (values.json) json(result);
+    else print(`Task ${result.task}, new attempt ${result.id} to ${result.to}: ${result.state}.${result.note ? ` ${result.note}` : ''}`);
+    return EXIT.pass;
+  },
+
   async result({ home, values, args }) {
-    const allowed = ['home', 'json', 'ascii', 'operation', 'revision', 'source', 'observed'];
+    const allowed = ['home', 'json', 'ascii', 'operation', 'revision', 'source', 'observed', 'task'];
     const ids = [...new Set(args)];
-    if (!ids.length || Object.keys(values).some(key => !allowed.includes(key))) throw new UsageError(RESULT_USAGE);
+    if ((!ids.length && !values.task) || Object.keys(values).some(key => !allowed.includes(key))) throw new UsageError(RESULT_USAGE);
     if (ids.length > MAX_ATTEMPTS || !ids.every(id => CHANGE_ID.test(id))) throw new UsageError(`List 1-${MAX_ATTEMPTS} changes by ID, such as seoul#1.`);
     const given = (name, pattern, what) => {
       const [value = null, ...more] = values[name] ?? [];
@@ -434,6 +473,23 @@ const commands = {
     const revision = given('revision', RESULT_KEY, key);
     const source = given('source', LABEL, 'the short name the observation gives its source');
     const file = given('observed');
+    const task = given('task', CHANGE_ID, 'a task message ID');
+    if (task !== null) {
+      if (operation !== null || ids.length) throw new UsageError(RESULT_USAGE);
+      const control = await connectControl(home, 'admin');
+      try {
+        const facts = () => control.call('task-attempts', { id: task });
+        const before = await facts();
+        const observation = file === null ? null : await readObservation(file);
+        const after = file === null ? before : await facts();
+        const report = assertNoLeaks(judgeTaskFile(before, after, { revision, source, observation }));
+        if (values.json) json(report);
+        else print(formatResult(report, { ascii: values.ascii }));
+        return EXIT[report.status];
+      } finally {
+        control.close();
+      }
+    }
     if (operation === null) throw new UsageError(`Name the operation as the receiver's store records it.\n${RESULT_USAGE}`);
     const observation = file === null ? null : await readObservation(file);
     let facts;
@@ -511,7 +567,11 @@ export async function main(argv = process.argv.slice(2)) {
       process.stderr.write(`${error.message}\n`);
       return EXIT.usage;
     }
-    process.stderr.write(`crowstamp: ${error.message}\n`);
+    if (error.code === 'forbidden' && (command === 'thread' || command === 'retry' || (command === 'result' && values.task))) {
+      process.stderr.write('crowstamp: Restart the running node with Crowstamp 0.5.0 or later to use task commands.\n');
+    } else if (error.code === 'closed' && command === 'retry') {
+      process.stderr.write('crowstamp: The node may have stored the retry. Check thread and delivery after restart before trying again.\n');
+    } else process.stderr.write(`crowstamp: ${error.message}\n`);
     return EXIT.error;
   }
 }

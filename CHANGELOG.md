@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 (development)
+
+- Added tracked tasks. The first request ID follows explicit retries and replies across reconnects and restarts. `crowstamp thread` and the MCP `thread` tool show recent tasks or one thread without reading any messages.
+- Added `retry` to the CLI and MCP. It creates a new request and can repeat work. The inbox flags retries and messages returned by earlier sessions. Upgrade and restart both nodes and clients before starting a tracked task.
+- Added optional commit IDs and test run reports to `apply`, receipt replay and delivery output. `examples/verify-handoff.js` checks a reported commit against a local repository and an independent test record.
+- Added `result --task` and the `checkTask` and `checkAfterReports` library APIs. The sender checks for new attempts during a read. A trusted reader and a complete view of the store are still required.
+- Added `crowstamp demo --handoff` for Node.js 22.13 or newer. Two local nodes and SQLite demonstrate how a replacement session can avoid a second write.
+
 ## 0.4.0 (development)
 
 - Added `crowstamp setup` for guided initialization, background startup, pairing and optional registration with Codex and Claude Code.

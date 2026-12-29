@@ -45,7 +45,7 @@ for (const modern of [false, true]) {
 
     const { tools } = await client.listTools();
     assert.deepEqual(tools.map(tool => tool.name).sort(), [...TOOL_NAMES].sort());
-    assert.equal(tools.length, 9, 'pairing, reconnecting and forgetting stay with people');
+    assert.equal(tools.length, 11, 'pairing, reconnecting and forgetting stay with people');
     for (const tool of tools) {
       assert.equal(tool.inputSchema.additionalProperties, false, `${tool.name} accepts unknown arguments`);
       for (const name of Object.keys(tool.inputSchema.properties ?? {})) assert.doesNotMatch(name, FORBIDDEN_NAMES, `${tool.name}.${name}`);
@@ -54,7 +54,7 @@ for (const modern of [false, true]) {
         assert.ok(branch.pattern || branch.enum || branch.maxLength, `${tool.name}.${name} is an unbounded string`);
       }
       assert.ok(tool.annotations, `${tool.name} has no annotations`);
-      assert.equal(tool.annotations.destructiveHint, false, tool.name);
+      assert.equal(tool.annotations.destructiveHint, tool.name === 'retry', tool.name);
     }
     const send = tools.find(tool => tool.name === 'send');
     assert.equal(send.annotations.openWorldHint, true, 'send leaves this machine');
@@ -98,7 +98,7 @@ test('refusals: unknown peers, URLs, paths, extra arguments and oversize text ne
 
 test('an agent connection cannot pair, reconnect, forget a peer, or stop the node', async () => {
   const control = await connectControl(seoul.home, 'agent');
-  for (const method of ['invite', 'accept', 'pair-key', 'cancel-invite', 'connect', 'forget', 'peers', 'doctor', 'attempts', 'stop']) {
+  for (const method of ['invite', 'accept', 'pair-key', 'cancel-invite', 'connect', 'forget', 'peers', 'doctor', 'attempts', 'task-attempts', 'stop']) {
     await assert.rejects(control.call(method, { code: 'raven1-x.y', peer: 'busan', ids: ['seoul#1'] }), /not available to agent connections/, method);
   }
   control.close();

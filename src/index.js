@@ -7,6 +7,7 @@ export { connectControl, controlPath, ControlError } from './ipc.js';
 export { createRelay, RelayClient, relayUrl } from './relay.js';
 export { judge, whyNotApplied, EXIT, VERDICTS } from './judge.js';
 export { judgeResult, parseObservation, ObservationError, RESULT_KEY, RESULT_VERDICTS } from './result.js';
+export { checkTask, checkAfterReports } from './after-reports.js';
 export { formatDelivery, formatInbox, formatReport, formatResult, formatWhy } from './format.js';
 export { Store, defaultHome } from './store.js';
 export { scanForLeaks, assertNoLeaks, UnsafeOutputError, LEAK_KINDS } from './privacy.js';

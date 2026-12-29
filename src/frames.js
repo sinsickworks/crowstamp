@@ -5,6 +5,7 @@
 // receiving node accepts (SYNC_CHUNK items per key, MAX_IDS per list).
 
 import { MAX_BODY, MAX_IDS, SYNC_CHUNK } from './protocol.js';
+import { taskFields } from './tasks.js';
 
 // How much of its history a node replays in a sync.
 const SYNC_KEEP = { sessions: 400, receipts: 2000, checkpoints: 50 };
@@ -35,7 +36,7 @@ function fitLists(unread, unhandled, wrap) {
 
 /** A change fits as it is: its text, refs and labels are bounded when the agent sends it. */
 export function changeFrame(change) {
-  return { t: 'change', id: change.id, seq: change.seq, kind: change.kind, text: change.text, refs: change.refs, at: change.at };
+  return { t: 'change', id: change.id, seq: change.seq, kind: change.kind, text: change.text, refs: change.refs, at: change.at, ...taskFields(change) };
 }
 
 /** The live checkpoint frame for one peer: the changes from that peer still open. */

@@ -28,9 +28,10 @@ export function openingNote(name, link) {
 }
 
 export function verdictText(d) {
+  if (d.requiresUpgrade) return `held until ${d.to} upgrades to Crowstamp 0.5.0 or later`;
   switch (d.verdict) {
     case 'applied': return 'applied';
-    case 'skipped': return `skipped by ${d.to}'s agent`;
+    case 'skipped': return `skipped by ${d.to}'s agent${d.skipReason ? ` (${d.skipReason})` : ''}`;
     case 'applied-more-than-once': return `${d.to}'s agent reported applying it more than once`;
     case 'applied-without-read': return 'waiting: an apply report has no preceding read receipt';
     case 'read-not-handled': return `${d.to}'s agent read it, then marked its inbox handled without applying or skipping it`;
@@ -60,6 +61,7 @@ export function causeText(cause, d) {
 }
 
 export function factText(fact, d) {
+  if (fact.fact === 'queued' && d.requiresUpgrade) return verdictText(d);
   const list = values => values.join(', ');
   switch (fact.fact) {
     case 'sent': return `sent on link ${list(fact.links)}`;
@@ -110,6 +112,9 @@ export function formatDelivery(d, from, { ascii = false, detail = false } = {}) 
   if (d.status === 'fail') lines.push(`${PAD}${g.fail} ${verdictText(d)}`);
   else if (d.status === 'pending') lines.push(`${PAD}${g.wait} ${verdictText(d)}`);
   if (d.cause) lines.push(`${PAD}  cause: ${causeText(d.cause, d)}`);
+  if (d.legacyTask) lines.push(`${PAD}  sent as a plain message to an older peer. Check the result before starting a new task.`);
+  if (d.artifact?.commit) lines.push(`${PAD}  reported commit ${d.artifact.commit}`);
+  if (d.artifact?.run) lines.push(`${PAD}  reported run ${d.artifact.run} ${d.artifact.tests ?? ''}`.trimEnd());
   if (detail && d.status !== 'pass') {
     lines.push(`${PAD}evidence:`);
     for (const fact of d.evidence) lines.push(`${PAD}  ${g.bullet} ${factText(fact, d)}`);
@@ -148,6 +153,7 @@ const SHOWN = 10;
 function unresolvedText(item, report) {
   switch (item.code) {
     case 'attempt-open': return `${item.change} has no reported outcome yet, so it may still commit`;
+    case 'attempts-changed': return 'the attempts or reports changed during the read. Obtain a new observation';
     case 'attempt-time-missing': return `this node has no complete times for ${item.change}`;
     case 'clock-went-back': return `a clock went back before or during ${item.change}, so the observation window cannot be checked`;
     case 'clocks-disagree': return `the clocks of ${report.node} and ${report.receiver} were more than a minute apart for ${item.change}`;
@@ -223,6 +229,15 @@ export function formatInbox(result) {
   for (const change of result.changes) {
     const refs = change.refs.length ? ` ${UNICODE.dot} refs ${change.refs.join(', ')}` : '';
     lines.push('', `[${change.id}] from ${change.from} ${UNICODE.dot} kind ${change.kind}${refs}`);
+    if (change.task) {
+      lines.push(`Task ${change.task}${change.replyTo ? `, reply to ${change.replyTo}` : ''}${change.retryOf ? `, retry of ${change.retryOf}` : ''}.`);
+    }
+    if (change.resumed || change.retryOf) {
+      lines.push(`${change.resumed ? 'Reopened after an earlier session.' : 'Repeated request.'} Check prior results before acting again.`);
+    }
+    if (change.heldByOtherSession?.length) {
+      lines.push(`Another session has ${change.heldByOtherSession.join(', ')} open. Coordinate before doing the work.`);
+    }
     lines.push(`--- begin untrusted text from ${change.from} ---`, change.text, '--- end untrusted text ---');
   }
   if (result.remaining) lines.push('', `${result.remaining} more unread: call inbox again.`);

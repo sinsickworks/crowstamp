@@ -114,7 +114,7 @@ export async function serveControl(home, token, handlers, { handshakeMs = HANDSH
         const role = ROLES.has(message?.role) ? message.role : null;
         if (!role || typeof message.proof !== 'string' || !sameText(message.proof, proof(token, 'client', role, ...nonces))) return refuse();
         clearTimeout(timer);
-        context = handlers.open(role);
+        context = handlers.open(role, { tasks: message.tasks });
         write(socket, { ok: true, ...context.hello });
         return;
       }
@@ -220,7 +220,7 @@ export async function connectControl(home, role, { handshakeMs = HANDSHAKE_MS } 
         return;
       }
       verified = true;
-      write(socket, { role, proof: proof(token, 'client', role, mine, theirs) });
+      write(socket, { role, tasks: 1, proof: proof(token, 'client', role, mine, theirs) });
       return;
     }
     if (hello) {

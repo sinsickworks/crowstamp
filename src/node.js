@@ -28,6 +28,7 @@ import { attemptFacts, MAX_ATTEMPTS } from './result.js';
 import { CHANGE_ID, KIND, MAX_IDS, MAX_REFS, MAX_TEXT, REASON, SYNC_CHUNK, isGen } from './protocol.js';
 import { Store } from './store.js';
 import { TurnClient } from './turn.js';
+import { artifactOf, attemptsOf, knownArtifact, supportsTasks, taskFields, taskFor, taskMetadata, threadReport } from './tasks.js';
 
 const RELAY_OFFER_TTL_MS = 30_000;
 const ORDER_RETRIES = 3;
@@ -59,8 +60,8 @@ export function parseFaults(value) {
   return new Set(String(value ?? '').split(',').map(item => item.trim()).filter(Boolean));
 }
 
-const AGENT_METHODS = new Set(['send', 'inbox', 'apply', 'skip', 'checkpoint', 'wait', 'status', 'delivery', 'why']);
-const ADMIN_METHODS = new Set(['invite', 'accept', 'pair-key', 'cancel-invite', 'connect', 'forget', 'peers', 'status', 'doctor', 'delivery', 'why', 'attempts', 'stop']);
+const AGENT_METHODS = new Set(['send', 'inbox', 'apply', 'skip', 'checkpoint', 'wait', 'status', 'delivery', 'why', 'thread', 'retry']);
+const ADMIN_METHODS = new Set(['invite', 'accept', 'pair-key', 'cancel-invite', 'connect', 'forget', 'peers', 'status', 'doctor', 'delivery', 'why', 'attempts', 'task-attempts', 'thread', 'retry', 'stop']);
 
 export class CrowstampNode extends EventEmitter {
   constructor(home, { faults = parseFaults(process.env.CROWSTAMP_FAULTS ?? process.env.RAVEN_FAULTS), now = () => Date.now(), helloTimeoutMs, turnFetch } = {}) {
@@ -117,7 +118,7 @@ export class CrowstampNode extends EventEmitter {
     for (const gen of [...this.openSessions]) this.#endSession(gen, 'node-restart');
 
     this.server = await serveControl(this.home, this.store.token(), {
-      open: role => this.#openControl(role),
+      open: (role, features) => this.#openControl(role, features),
       call: (context, method, params) => this.#call(context, method, params),
       close: context => context.session && !this.stopping && this.#endSession(context.session, 'disconnected')
     });
@@ -176,6 +177,10 @@ export class CrowstampNode extends EventEmitter {
 
   /** Derived state is rebuilt from the same events on restart. */
   #apply(event) {
+    if (event.artifact !== undefined) {
+      const { artifact, ...facts } = event;
+      event = { ...facts, ...knownArtifact(artifact) };
+    }
     this.n = Math.max(this.n, event.n);
     this.evidence.push(event);
     updateHistory(this.connectionHistory, event);
@@ -184,7 +189,7 @@ export class CrowstampNode extends EventEmitter {
     if (kind === 'arrived' && !event.dup && !entry) {
       this.incoming.set(change, { status: 'unread', session: null, order: event.n, arrivedAt: event.at, arrivedRef: event.n, history: [] });
     } else if (entry && (kind === 'read' || kind === 'returned' || kind === 'applied' || kind === 'skipped')) {
-      entry.history.push({ stage: kind, session: event.session ?? null, at: event.at, ref: event.n, ...(event.reason ? { reason: event.reason } : {}) });
+      entry.history.push({ stage: kind, session: event.session ?? null, at: event.at, ref: event.n, ...(event.reason ? { reason: event.reason } : {}), ...artifactOf(event.artifact) });
       if (kind === 'read') Object.assign(entry, { status: 'read', session: event.session });
       else if (kind === 'returned') Object.assign(entry, { status: 'unread', session: null });
       else if (entry.status !== 'applied') Object.assign(entry, { status: kind, session: event.session });
@@ -204,7 +209,8 @@ export class CrowstampNode extends EventEmitter {
     for (const peer of this.peers.values()) links.set(peer.id, this.#linkNow(peer.id));
     // A forgotten peer's changes stay on disk and come back if it is paired again.
     const changes = new Map([...this.changes].filter(([, change]) => this.peers.has(change.peer)));
-    return { self: this.self, peers: this.peers, changes, evidence: this.evidence, links, now: this.now() };
+    const legacyPeers = new Set([...this.links].filter(([, link]) => link.tasks === false).map(([id]) => id));
+    return { self: this.self, peers: this.peers, changes, evidence: this.evidence, links, legacyPeers, now: this.now() };
   }
 
   /** Agents see only changes from peers that are still paired. */
@@ -214,10 +220,10 @@ export class CrowstampNode extends EventEmitter {
 
   // ---------------------------------------------------------------- control
 
-  #openControl(role) {
+  #openControl(role, features) {
     if (role === 'agent') {
       const session = this.#startSession();
-      return { role, session, hello: { role, session, node: this.self.label } };
+      return { role, session, taskAware: supportsTasks(features?.tasks), hello: { role, session, node: this.self.label, tasks: 1 } };
     }
     return { role, hello: { role, node: this.self.label } };
   }
@@ -249,8 +255,11 @@ export class CrowstampNode extends EventEmitter {
       case 'delivery': return judge(this.#view(), { peer: this.#optionalPeer(params.peer), id: params.id ?? null });
       case 'why': return whyNotApplied(this.#view(), { peer: this.#peerByLabel(params.peer).id, since: params.since ?? 'all' });
       case 'attempts': return this.attemptReport(params.ids);
+      case 'task-attempts': return this.taskAttempts(params.id);
+      case 'thread': return threadReport(this.#view(), this.incoming, params.id, params.offset, context.session);
+      case 'retry': return this.agentRetry(context.session ?? null, params.id);
       case 'send': return this.agentSend(context.session, params);
-      case 'inbox': return this.agentInbox(context.session, params);
+      case 'inbox': return this.agentInbox(context.session, params, context.taskAware);
       case 'apply': return this.agentOutcome(context.session, params, 'applied');
       case 'skip': return this.agentOutcome(context.session, params, 'skipped');
       case 'checkpoint': return this.agentCheckpoint(context.session);
@@ -404,6 +413,7 @@ export class CrowstampNode extends EventEmitter {
       name: peer.label,
       link: this.#linkNow(peer.id),
       frameOrder: this.links.has(peer.id) ? Boolean(this.links.get(peer.id).order) : null,
+      tasks: this.links.get(peer.id)?.tasks ?? null,
       safety: safetyNumber(this.self.sign, peer.sign),
       session: this.#peerSession(peer.id)
     }));
@@ -498,7 +508,7 @@ export class CrowstampNode extends EventEmitter {
   /** What this node tells a peer on every new link: its latest agent session and whether one is active. */
   #hello() {
     const latest = Math.max(0, ...this.sessions.keys());
-    return { t: 'hello', order: 1, session: latest || this.state.sessionGen || null, active: this.sessions.size > 0, at: this.now() };
+    return { t: 'hello', order: 1, tasks: 1, session: latest || this.state.sessionGen || null, active: this.sessions.size > 0, at: this.now() };
   }
 
   #newLink(peer, role, timeoutMs, turn = [], patient = false) {
@@ -546,6 +556,7 @@ export class CrowstampNode extends EventEmitter {
     if (this.stopping) return link.close('node-stopped');
     this.attempts.get(peer.id)?.delete(link);
     link.gen = this.#nextGen(peer.id);
+    link.tasks = supportsTasks(hello?.tasks);
     link.openedAt = this.now();
     this.recovery.cancel(peer.id, !link.viaRelay);
     if (!link.viaRelay) this.orderRetries.delete(peer.id);
@@ -792,9 +803,19 @@ export class CrowstampNode extends EventEmitter {
           for (const key of ['receipts', 'sessions', 'checkpoints']) {
             if (frame[key] !== undefined && (!Array.isArray(frame[key]) || frame[key].length > SYNC_CHUNK)) throw new FrameError('bad-sync');
           }
-          for (const item of frame.sessions ?? []) this.#onPresence(peer, item);
-          for (const item of frame.receipts ?? []) this.#onReceipt(peer, item, 'sync');
-          for (const item of frame.checkpoints ?? []) this.#onCheckpoint(peer, item);
+          // A malformed replay item cannot discard the unrelated items after it.
+          for (const [key, accept] of [
+            ['sessions', item => this.#onPresence(peer, item)],
+            ['receipts', item => this.#onReceipt(peer, item, 'sync')],
+            ['checkpoints', item => this.#onCheckpoint(peer, item)]
+          ]) {
+            for (const item of frame[key] ?? []) {
+              try { accept(item); } catch (error) {
+                if (!(error instanceof FrameError)) throw error;
+                this.#rejectFrame(peer, link, error.code);
+              }
+            }
+          }
           return;
         default:
           throw new FrameError('unknown-frame');
@@ -860,6 +881,7 @@ export class CrowstampNode extends EventEmitter {
       return;
     }
     const change = { id, dir: 'in', peer: peer.id, seq, kind, text, refs: references, at: Number.isFinite(at) ? at : null, received: this.now() };
+    Object.assign(change, taskMetadata(this.changes, { ...change, task: frame.task, retryOf: frame.retryOf, replyTo: frame.replyTo }));
     this.store.appendChange(change);
     this.changes.set(id, change);
     const arrival = this.#recordArrival(change, link.gen);
@@ -893,6 +915,7 @@ export class CrowstampNode extends EventEmitter {
       change: id,
       peer: peer.id,
       stage,
+      ...(stage === 'applied' ? knownArtifact(receipt.artifact) : {}),
       link: isGen(receipt.link) ? receipt.link : null,
       session,
       dup,
@@ -932,8 +955,10 @@ export class CrowstampNode extends EventEmitter {
       .filter(change => change.dir === 'out' && change.peer === peer.id && !this.receipts.has(change.id))
       .sort((a, b) => a.seq - b.seq);
     for (const change of outgoing) {
+      // A legacy inbox would see a retry as a fresh request without its warning.
+      if ((change.retryOf || change.replyTo) && !link.tasks) continue;
       if (!link.send(changeFrame(change))) break;
-      this.#record('sent', { change: change.id, peer: peer.id, link: link.gen });
+      this.#recordSent(change, link);
     }
   }
 
@@ -961,37 +986,91 @@ export class CrowstampNode extends EventEmitter {
     this.#broadcast({ t: 'presence', session: gen, event: 'end', at: event.at, ref: event.n });
   }
 
+  #recordSent(change, link) {
+    this.#record('sent', { change: change.id, peer: change.peer, link: link.gen,
+      ...(change.task && link.tasks === false && { legacyTask: true }) });
+  }
+
   // ---------------------------------------------------------------- agent API
 
-  agentSend(session, { to, text, kind = 'note', refs = [] }) {
+  agentRetry(session, id) {
+    const root = taskFor(this.#view().changes, id);
+    const previous = this.changes.get(id);
+    if (root.dir !== 'out' || previous.kind !== 'task') throw new ControlError('invalid', 'Retry a task request you sent.');
+    if (this.#seen(event => event.kind === 'sent' && event.change === root.id && event.legacyTask)) {
+      throw new ControlError('invalid', 'The original went to an older peer as a plain message. Check its result before starting a new task on upgraded nodes.');
+    }
+    const waiting = attemptsOf(this.changes, root).find(c => !this.receipts.has(c.id));
+    if (waiting) {
+      throw new ControlError('invalid', `${waiting.id} has no arrival receipt yet. It is kept for automatic resend on reconnect. Check delivery before requesting more work.`);
+    }
+    return this.agentSend(session, {
+      to: this.peers.get(root.peer).label, kind: 'task', text: root.text, refs: [id]
+    }, previous);
+  }
+
+  agentSend(session, { to, text, kind, refs = [], replyTo }, retry = null) {
     const peer = this.#peerByLabel(to);
+    if (kind === undefined) kind = replyTo !== undefined ? 'answer' : 'note';
     if (typeof text !== 'string' || !text.length || text.length > MAX_TEXT) throw new ControlError('invalid', `text must be 1-${MAX_TEXT} characters.`);
     if (typeof kind !== 'string' || !KIND.test(kind)) throw new ControlError('invalid', 'kind must be a short lowercase word such as note, task or question.');
     if (!Array.isArray(refs) || refs.length > MAX_REFS || !refs.every(ref => typeof ref === 'string' && this.changes.has(ref))) {
       throw new ControlError('invalid', `refs must list up to ${MAX_REFS} IDs of changes this node has seen.`);
     }
-    this.state.seq += 1;
+    const seq = this.state.seq + 1;
+    const id = `${this.self.label}#${seq}`;
+    if (!CHANGE_ID.test(id)) throw new ControlError('invalid', 'The change ID limit has been reached.');
+    const change = { id, dir: 'out', peer: peer.id, seq, kind, text, refs: [...new Set(refs)], at: this.now() };
+    if (replyTo !== undefined) {
+      if (kind !== 'answer' || typeof replyTo !== 'string' || !CHANGE_ID.test(replyTo)) {
+        throw new ControlError('invalid', 'Use replyTo with an answer and a received task message ID.');
+      }
+      if (!change.refs.includes(replyTo)) change.refs.push(replyTo);
+      if (change.refs.length > MAX_REFS) throw new ControlError('invalid', 'Too many references including replyTo.');
+      change.task = taskFor(this.changes, replyTo).id;
+      change.replyTo = replyTo;
+    } else if (kind === 'task') {
+      change.task = retry?.task ?? id;
+      if (retry) change.retryOf = retry.id;
+    }
+    const fields = taskMetadata(this.changes, change);
+    const link = this.links.get(peer.id);
+    if ((change.retryOf || change.replyTo) && link?.tasks === false) {
+      throw new ControlError('invalid', 'This peer needs Crowstamp 0.5.0 or later for task replies and retries.');
+    }
+    this.state.seq = seq;
     this.store.saveState(this.state);
-    const id = `${this.self.label}#${this.state.seq}`;
-    const change = { id, dir: 'out', peer: peer.id, seq: this.state.seq, kind, text, refs: [...new Set(refs)], at: this.now() };
     this.store.appendChange(change);
     this.changes.set(id, change);
     this.#record('queued', { change: id, peer: peer.id, session });
-    const link = this.links.get(peer.id);
     if (link?.state === 'open' && link.send(changeFrame(change))) {
-      this.#record('sent', { change: id, peer: peer.id, link: link.gen });
-      return { id, to: peer.label, state: 'sent', link: link.gen };
+      this.#recordSent(change, link);
+      return { id, ...fields, to: peer.label, state: 'sent', link: link.gen,
+        ...(change.task && link.tasks === false ? { warning: 'This peer receives plain messages. Upgrade both nodes before relying on task metadata.' } : {}) };
     }
     if (this.#linkNow(peer.id).waiting) {
-      return { id, to: peer.label, state: 'queued', waiting: 'peer-hello', note: `The link to ${peer.label} is opening: it is up and waits for ${peer.label}'s node to say it is ready. The change is kept and sent as soon as it does.` };
+      return { id, ...fields, to: peer.label, state: 'queued', waiting: 'peer-hello', note: `The link to ${peer.label} is opening: it is up and waits for ${peer.label}'s node to say it is ready. The change is kept and sent as soon as it does.` };
     }
-    return { id, to: peer.label, state: 'queued', note: `${peer.label} is not connected now. The change is kept and sent when the link is back.` };
+    return { id, ...fields, to: peer.label, state: 'queued', note: `${peer.label} is not connected now. The change is kept and sent when the link is back.` };
   }
 
-  agentInbox(session, { limit = 20 } = {}) {
+  agentInbox(session, { limit = 20 } = {}, taskAware = true) {
     const max = Math.min(Math.max(Number.isInteger(limit) ? limit : 20, 1), 50);
     const unread = [...this.incoming].filter(([id, entry]) => entry.status === 'unread' && this.#fromPaired(id)).sort((a, b) => a[1].order - b[1].order);
     const taken = unread.slice(0, max).map(([id]) => this.changes.get(id));
+    const resumed = id => this.incoming.get(id).history.some(e => e.stage === 'returned');
+    if (!taskAware && taken.some(c => c.retryOf || resumed(c.id))) {
+      throw new ControlError('invalid', 'Restart the MCP client with Crowstamp 0.5.0 or later to read retries or reopened work. The inbox is unchanged.');
+    }
+    const held = new Map();
+    for (const [id, entry] of this.incoming) {
+      if (entry.status !== 'read' || entry.session === session) continue;
+      const change = this.changes.get(id);
+      if (!change?.task || change.kind !== 'task') continue;
+      const ids = held.get(change.task) ?? [];
+      ids.push(id);
+      held.set(change.task, ids);
+    }
     for (const change of taken) {
       const event = this.#record('read', { change: change.id, session });
       this.#receipt(this.peers.get(change.peer), change.id, { stage: 'read', session, at: event.at, ref: event.n });
@@ -1008,6 +1087,9 @@ export class CrowstampNode extends EventEmitter {
         from: this.peers.get(change.peer)?.label ?? '?',
         kind: change.kind,
         refs: change.refs,
+        ...taskFields(change),
+        resumed: resumed(change.id),
+        ...(change.kind === 'task' && held.has(change.task) && { heldByOtherSession: held.get(change.task) }),
         sentAt: change.at ? new Date(change.at).toISOString() : null,
         text: change.text
       })),
@@ -1016,7 +1098,7 @@ export class CrowstampNode extends EventEmitter {
     };
   }
 
-  agentOutcome(session, { id, reason }, outcome) {
+  agentOutcome(session, { id, reason, artifact }, outcome) {
     const change = this.changes.get(id);
     if (!change || change.dir !== 'in' || !this.#fromPaired(id)) throw new ControlError('unknown-change', `No received change has the ID "${id}".`);
     if (outcome === 'skipped' && (typeof reason !== 'string' || !REASON.test(reason))) {
@@ -1027,7 +1109,7 @@ export class CrowstampNode extends EventEmitter {
       throw new ControlError('invalid', 'Read the change through inbox in this session before reporting an outcome.');
     }
     const before = entry.status;
-    const extra = outcome === 'skipped' ? { reason } : {};
+    const extra = outcome === 'skipped' ? { reason } : artifactOf(artifact);
     const event = this.#record(outcome, { change: id, session, ...extra });
     this.#receipt(this.peers.get(change.peer), id, { stage: outcome, session, ...extra, at: event.at, ref: event.n });
     const result = { id, [outcome]: true };
@@ -1087,6 +1169,14 @@ export class CrowstampNode extends EventEmitter {
       throw new ControlError('invalid', `List 1-${MAX_ATTEMPTS} IDs of changes this node sent.`);
     }
     return attemptFacts(this.#view(), [...new Set(list)]);
+  }
+
+  taskAttempts(id) {
+    const view = this.#view();
+    const root = taskFor(view.changes, id);
+    if (root.dir !== 'out') throw new ControlError('invalid', 'Check a task from the sending node.');
+    const ids = attemptsOf(view.changes, root).map(attempt => attempt.id);
+    return { ...attemptFacts(view, ids), operation: root.id };
   }
 
   status(session = null) {

@@ -155,6 +155,10 @@ function judgeOne(view, change, events, peerEvents) {
     checkpoint,
     cause,
     answeredBy,
+    ...(sent.some(e => e.legacyTask) && { legacyTask: true }),
+    ...(!arrivedCount && (change.retryOf || change.replyTo) && view.legacyPeers?.has(change.peer) && { requiresUpgrade: true }),
+    ...(verdict === 'skipped' && skips.at(-1)?.reason && { skipReason: skips.at(-1).reason }),
+    ...(applies.at(-1)?.artifact ? { artifact: applies.at(-1).artifact } : {}),
     evidence,
     warnings,
     notConcluded
