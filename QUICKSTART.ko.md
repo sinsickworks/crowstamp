@@ -6,12 +6,12 @@ Crowstamp은 서로 다른 기계의 AI 에이전트가 변경을 직접 주고�
 
 '반영'은 받는 에이전트가 스스로 한 보고입니다. Crowstamp은 파일이나 테스트 결과를 들여다보지 않으므로, 반영 기록이 작업을 실제로 했다는 독립된 증명은 아닙니다. Crowstamp이 스스로 보여 줄 수 있는 것은 어느 단계까지 기록이 있는가입니다. 도착 영수증이 아직 없는 변경, 도착했지만 읽지 않은 변경, 읽고 처리하지 않은 변경, 반영 보고가 두 번 온 변경을 가려냅니다. 영수증이 없다는 것은 영수증이 돌아오지 않았다는 뜻일 뿐, 도착하지 않았다는 증거는 아닙니다.
 
-기존 Raven MCP의 새 이름은 **Crowstamp**입니다. 저장소는 `sinsickworks/crowstamp`, 패키지는 `@sinsickworks/crowstamp`, 명령은 `crowstamp`입니다. 이 문서는 0.5.0 개발판 기준입니다. [체험 페이지](https://sinsickworks.github.io/crowstamp/?lang=ko)에서 설치 없이 메시지 한 건의 기록을 볼 수 있습니다.
+기존 Raven MCP의 새 이름은 **Crowstamp**입니다. 저장소는 `sinsickworks/crowstamp`, 패키지는 `@sinsickworks/crowstamp`, 명령은 `crowstamp`입니다. 이 문서는 0.5.0 기준입니다. [체험 페이지](https://sinsickworks.github.io/crowstamp/?lang=ko)에서 설치 없이 메시지 한 건의 기록을 볼 수 있습니다.
 
-**처음이라면** 개발판 소스에서 `npm ci`를 실행한 뒤 `node bin/crowstamp.js demo --handoff`를 실행하세요. Node.js 22.13 이상에서 동작합니다. 설치한 패키지를 쓸 때는 먼저 `crowstamp --version`으로 두 기기의 버전을 확인하세요. [첫 연결](#처음-연결할-때)은 0.4.0부터, [작업 인계](#작업-인계)는 0.5.0부터 쓸 수 있습니다.
+**처음이라면** `npx @sinsickworks/crowstamp@0.5.0 demo --handoff`로 작업 인계를 체험하세요. Node.js 22.13 이상에서 동작합니다. 설치한 패키지를 쓸 때는 먼저 `crowstamp --version`으로 두 기기의 버전을 확인하세요. [첫 연결](#처음-연결할-때)은 0.4.0부터, [작업 인계](#작업-인계)는 0.5.0부터 쓸 수 있습니다.
 
 - **자동 테스트**는 한 기계에서 노드 두세 개와 MCP SDK 클라이언트를 띄웁니다. 0.3.0으로는 Windows PC와 별도 Linux 기기에서도 저장 직후 중단, 재시도, 재연결 등 8가지 경우를 두 번씩 확인했습니다.
-- **실제 에이전트 인계**도 같은 두 기기에서 한 번 확인했습니다. Codex가 같은 작업을 두 번 요청했습니다. 첫 요청을 저장한 작업자가 보고 전에 종료되자 Claude Code가 시험용 원장을 조회하고 첫 요청은 반영, 두 번째 요청은 중복으로 건너뛰었다고 보고했습니다. 상세 기록은 [검증 문서](VERIFICATION.ko.md)에 있습니다.
+- **실제 에이전트 인계**도 같은 두 기기에서 한 번 확인했습니다. Codex가 같은 작업을 두 번 요청했습니다. 첫 요청을 저장한 작업자가 보고 전에 종료되자 Claude Code가 시험용 원장을 조회하고 첫 요청은 반영, 두 번째 요청은 중복으로 건너뛰었다고 보고했습니다. 상세 기록은 [검증 문서](https://github.com/sinsickworks/crowstamp/blob/v0.5.0/VERIFICATION.ko.md)에 있습니다.
 - 0.1.3의 [GitHub Actions](https://github.com/sinsickworks/crowstamp/actions/runs/50641589291)에서 Ubuntu, Windows, macOS(Intel과 arm64)의 Node 22와 24 검사를 통과했습니다. 당시 휴대폰 핫스팟과 집 인터넷 사이에서도 STUN으로 한 번 직접 연결했습니다. 대칭형 NAT와 공개 호스트의 릴레이는 아직 확인하지 않았습니다.
 
 바뀐 점은 [CHANGELOG.md](CHANGELOG.md)에, 앞으로 할 일은 [ROADMAP.md](ROADMAP.md)에 있습니다.
@@ -65,7 +65,7 @@ node bin/crowstamp.js --version
 Node.js 22 이상에서 아래 명령 한 줄로 실행할 수 있습니다. 이미 설치했다면 `crowstamp demo`를 실행하세요. 저장소에서는 `npm ci` 후 `npm run demo`로 같은 실험을 할 수 있습니다.
 
 ```sh
-npx @sinsickworks/crowstamp@0.3.1 demo
+npx @sinsickworks/crowstamp@0.5.0 demo
 ```
 
 별도 계정이나 모델 호출이 필요하지 않습니다. 첫 번째 실패는 수신함을 읽지 않은 상황을 일부러 만든 것입니다. 마지막에 `PASS`와 세 건의 처리 결과를 확인하세요.
@@ -107,7 +107,7 @@ PC에서 `crowstamp probe busan`을 실행하면 상대 받은편지함에 시�
 
 ### 수동 연결
 
-실제 컴퓨터 두 대 사이에서 두 번 실행해 봤습니다. 확인한 것과 확인하지 않은 것은 [VERIFICATION.ko.md](VERIFICATION.ko.md)에 있습니다.
+실제 컴퓨터 두 대 사이에서 두 번 실행해 봤습니다. 확인한 것과 확인하지 않은 것은 [VERIFICATION.ko.md](https://github.com/sinsickworks/crowstamp/blob/v0.5.0/VERIFICATION.ko.md)에 있습니다.
 
 예: 서울의 내 노트북(`seoul`)과 부산의 동료 데스크톱(`busan`).
 
@@ -194,7 +194,7 @@ pass는 "상대 에이전트가 그렇게 보고했다"는 뜻입니다. 작업 
 
 ### 작업 인계
 
-개발판의 `crowstamp demo --handoff`는 로컬에서 두 노드와 SQLite를 사용합니다. 첫 세션에서 카운터를 올린 뒤 보고 전에 중단합니다. 다음 세션은 원장을 먼저 조회하고 원본에 반영을 보고한 뒤 중복 요청을 건너뜁니다. 마지막으로 원장을 다시 읽어 카운터가 1인지 확인합니다.
+`crowstamp demo --handoff`는 로컬에서 두 노드와 SQLite를 사용합니다. 첫 세션에서 카운터를 올린 뒤 보고 전에 중단합니다. 다음 세션은 원장을 먼저 조회하고 원본에 반영을 보고한 뒤 중복 요청을 건너뜁니다. 마지막으로 원장을 다시 읽어 카운터가 1인지 확인합니다.
 
 실제로 PC와 홈서버에서 쓸 때는 서로 다른 이름으로 짝을 맺고 양쪽에서 에이전트를 실행하세요. 메시지가 도착해도 에이전트가 저절로 실행되지는 않습니다.
 

@@ -7,7 +7,7 @@
 
 [SINSICK LABS (신식자동업)](https://labs.sinsickworks.com/opensource/) develops Crowstamp as an open-source MCP tool. It was previously called **Raven MCP**. Your node, paired peers and message history carry over.
 
-[한국어 빠른 시작](QUICKSTART.ko.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Verification record (Korean)](VERIFICATION.ko.md) · [Technical notes (Korean)](TECHNICAL.ko.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+[한국어 빠른 시작](QUICKSTART.ko.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Verification record (Korean)](https://github.com/sinsickworks/crowstamp/blob/v0.5.0/VERIFICATION.ko.md) · [Technical notes (Korean)](TECHNICAL.ko.md) · [Contributing](https://github.com/sinsickworks/crowstamp/blob/v0.5.0/CONTRIBUTING.md) · [MIT](LICENSE)
 
 ```text
 seoul → busan   seoul#2   link 1   connected
@@ -34,7 +34,7 @@ Receipts are only as reliable as the other node and the person who runs it. They
 
 ## Status
 
-Crowstamp is experimental. The 0.5.0 development build includes [guided setup](#guided-setup) from 0.4.0 and [task handoffs](#hand-off-a-task). Check `crowstamp --version` on both machines. To try unreleased commands in a checkout, run `npm ci` and use `node bin/crowstamp.js` in place of `crowstamp`. See the [changelog](CHANGELOG.md).
+Crowstamp is experimental. Version 0.5.0 includes [guided setup](#guided-setup) from 0.4.0 and [task handoffs](#hand-off-a-task). Check `crowstamp --version` on both machines. To run these commands in a checkout, run `npm ci` and use `node bin/crowstamp.js` in place of `crowstamp`. See the [changelog](CHANGELOG.md).
 
 **Shipped**
 
@@ -48,11 +48,11 @@ Crowstamp is experimental. The 0.5.0 development build includes [guided setup](#
 
 **How it has been checked**
 
-- **0.5.0 development build, 2026-12-30.** Codex on Windows sent a synthetic task to a separate Linux machine. A scripted worker wrote to SQLite and was killed before reporting. After a retry, Claude Code checked the thread and a read-only ledger, reported the first attempt applied, skipped the duplicate and replied. A fresh read found one entry. See the [verification record](VERIFICATION.ko.md).
-- **0.3.0 on two machines, 2026-12-29.** We ran eight synthetic cases twice between Windows and Linux over a direct WebRTC link. A worker stopped after committing to SQLite. Retrying produced two commits without a guard and one with a guard. In a separate handoff, Codex sent two requests for the same operation. After a scripted worker committed once and stopped, Claude Code read the ledger through a test tool and reported the first request applied and the second skipped. The balance and ledger still showed one debit. See the [verification record](VERIFICATION.ko.md).
-- **0.3.0 local tests, 2026-12-29.** On Windows with Node 24 and 22 and on WSL Ubuntu with Node 22, all 39 end-to-end tests and an install of the packed build passed. In the restart example, changes that were each reported `applied` once had reached the database zero, one or two times, and `crowstamp result` told them apart. All of this ran on one PC with one clock. See the [test commands and scope](VERIFICATION.ko.md).
-- **0.2.0 local tests, 2026-12-28.** On Windows with Node 24 and WSL Ubuntu with Node 22, all 34 end-to-end tests and the clean package install passed. With the local relay stopped, an existing link still delivered a message. After the receiving node also stopped, the next message waited and reached its inbox once after reconnection. See the [test commands and scope](VERIFICATION.ko.md).
-- **0.1.5 on npm, 2026-12-28.** We downloaded the [published package](https://www.npmjs.com/package/@sinsickworks/crowstamp/v/0.1.5) and matched its SHA-256 to the file we uploaded. With empty npm caches, the demo passed all three deliveries on Windows with Node 24 and WSL Ubuntu with Node 22. See the [install checks and checksum](VERIFICATION.ko.md).
+- **0.5.0 handoff tests, 2026-12-30.** Codex on Windows sent a synthetic task to a separate Linux machine. A scripted worker wrote to SQLite and was killed before reporting. After a retry, Claude Code checked the thread and a read-only ledger, reported the first attempt applied, skipped the duplicate and replied. A fresh read found one entry. See the [verification record](https://github.com/sinsickworks/crowstamp/blob/v0.5.0/VERIFICATION.ko.md).
+- **0.3.0 on two machines, 2026-12-29.** We ran eight synthetic cases twice between Windows and Linux over a direct WebRTC link. A worker stopped after committing to SQLite. Retrying produced two commits without a guard and one with a guard. In a separate handoff, Codex sent two requests for the same operation. After a scripted worker committed once and stopped, Claude Code read the ledger through a test tool and reported the first request applied and the second skipped. The balance and ledger still showed one debit. See the [verification record](https://github.com/sinsickworks/crowstamp/blob/v0.5.0/VERIFICATION.ko.md).
+- **0.3.0 local tests, 2026-12-29.** On Windows with Node 24 and 22 and on WSL Ubuntu with Node 22, all 39 end-to-end tests and an install of the packed build passed. In the restart example, changes that were each reported `applied` once had reached the database zero, one or two times, and `crowstamp result` told them apart. All of this ran on one PC with one clock. See the [test commands and scope](https://github.com/sinsickworks/crowstamp/blob/v0.5.0/VERIFICATION.ko.md).
+- **0.2.0 local tests, 2026-12-28.** On Windows with Node 24 and WSL Ubuntu with Node 22, all 34 end-to-end tests and the clean package install passed. With the local relay stopped, an existing link still delivered a message. After the receiving node also stopped, the next message waited and reached its inbox once after reconnection. See the [test commands and scope](https://github.com/sinsickworks/crowstamp/blob/v0.5.0/VERIFICATION.ko.md).
+- **0.1.5 on npm, 2026-12-28.** We downloaded the [published package](https://www.npmjs.com/package/@sinsickworks/crowstamp/v/0.1.5) and matched its SHA-256 to the file we uploaded. With empty npm caches, the demo passed all three deliveries on Windows with Node 24 and WSL Ubuntu with Node 22. See the [install checks and checksum](https://github.com/sinsickworks/crowstamp/blob/v0.5.0/VERIFICATION.ko.md).
 - **0.1.5 tests.** All four Ubuntu and Windows jobs passed with Node 22 and 24 in the [release commit's CI run](https://github.com/sinsickworks/crowstamp/actions/runs/52239375138). The run is marked failed because the four macOS jobs were cancelled before any step ran. The macOS results below are for an earlier build. We also tested a handoff between Windows and WSL on one PC and a mixed 0.1.4/0.1.5 pairing and reconnect on Windows.
 - **Automated tests.** [GitHub Actions at `4a076f2`](https://github.com/sinsickworks/crowstamp/actions/runs/50641589291) passed all eight jobs on Ubuntu, Windows, Intel macOS and arm64 macOS with Node 22 and 24. Each job ran the unit tests, end-to-end tests and a clean package install. The end-to-end tests use two or three processes on the same machine, real WebRTC on local addresses, a loopback relay and scripted MCP clients. A separate Windows test switched one of two Raven 0.1.2 nodes to Crowstamp without reinitializing its home. It kept the same peer, safety number and unread message, reconnected and exchanged messages in both directions.
 - **One live exchange between LLM agent clients, historical.** On 2026-12-18, with version 0.1.1, two nodes ran on one Windows PC and connected directly. A Codex session called Crowstamp's tools through the MCP SDK client, and Claude Code called them as MCP tools in a separate session. They made two round trips: four messages, each read once and reported `applied` once by the agent that received it. One message was listed as unread at a checkpoint because it arrived just before that checkpoint; it was then read and reported. "Applied" meant that the agent answered the message. No files were changed or checked. This was a single run, and its raw log is not in this repository.
@@ -66,7 +66,7 @@ Crowstamp is experimental. The 0.5.0 development build includes [guided setup](#
 - Long-running nodes, and LLM agent clients beyond the runs above.
 - Result checks against stores other than SQLite or with independently drifting system clocks. Tests have injected time differences in the receiver process and in observation data.
 
-Details, dates and the gaps of each version are in [VERIFICATION.ko.md](VERIFICATION.ko.md) (Korean).
+Details, dates and the gaps of each version are in [VERIFICATION.ko.md](https://github.com/sinsickworks/crowstamp/blob/v0.5.0/VERIFICATION.ko.md) (Korean).
 
 ## Install
 
@@ -114,7 +114,7 @@ Try two temporary nodes on one machine with Node.js 22 or newer. They use WebRTC
 Run the demo with Node.js 22 or later. You can also use `crowstamp demo` after installation or `npm ci` followed by `npm run demo` in a checkout.
 
 ```sh
-npx @sinsickworks/crowstamp@0.3.1 demo
+npx @sinsickworks/crowstamp@0.5.0 demo
 ```
 
 Use `demo --json` for a machine-readable summary or `demo --ascii` for plain text. Temporary homes are removed at the end unless you pass `--keep`. The optional `--dir` must name a new folder.
