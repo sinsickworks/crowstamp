@@ -2,7 +2,7 @@
 
 This file separates what Crowstamp does today from what is only planned. Everything under "Planned" is unbuilt unless it says otherwise. The order is the intended order of work, not a schedule, and no item has a date. A version number names the release an item is meant for, not a date.
 
-Last updated for the 0.4.0 development build.
+Last updated for Crowstamp 0.4.0.
 
 ## What stays the same
 

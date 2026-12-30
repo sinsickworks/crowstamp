@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 (development)
+## 0.4.0 (2026-12-30)
 
 - Added `crowstamp setup` for guided initialization, background startup, pairing and optional registration with Codex and Claude Code.
 - Added one-use bu-ble links with an independent safety number check. Manual codes still work.
