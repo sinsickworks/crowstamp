@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1 (2026-12-30)
+
+- Fixed a Windows setup failure when a Codex or Claude Code command timed out. Setup waits for the client and its command wrapper to close before removing the temporary folder. A timed-out lookup leaves the client's MCP settings alone.
+
 ## 0.5.0 (2026-12-30)
 
 - Added tracked tasks. The first request ID follows explicit retries and replies across reconnects and restarts. `crowstamp thread` and the MCP `thread` tool show recent tasks or one thread without reading any messages.

@@ -7,7 +7,8 @@
 // that the name is free. An answer that cannot be read counts as taken.
 
 import { spawn } from 'node:child_process';
-import { accessSync, constants, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { accessSync, constants, mkdtempSync, realpathSync, statSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { BIN, SetupError } from './setup-node.js';
@@ -111,6 +112,25 @@ export function batchArguments(file, args) {
   return ['/d', '/v:off', '/s', '/c', `"${quoted.join(' ')}"`];
 }
 
+function stopClient(child) {
+  if (child.exitCode !== null || child.signalCode !== null || !child.pid) return;
+  if (!WINDOWS) {
+    child.kill('SIGKILL');
+    return;
+  }
+  // A Windows command shim and its client can both hold the working folder.
+  return new Promise(resolve => {
+    const stop = spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], {
+      stdio: 'ignore', windowsHide: true, timeout: 5000
+    });
+    stop.once('error', () => child.kill());
+    stop.once('close', code => {
+      if (code !== 0 && child.exitCode === null && child.signalCode === null) child.kill();
+      resolve();
+    });
+  });
+}
+
 function run(file, args, { env, cwd, timeoutMs }) {
   const batch = WINDOWS && /\.(?:cmd|bat)$/i.test(file);
   const options = { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, windowsVerbatimArguments: batch };
@@ -122,17 +142,19 @@ function run(file, args, { env, cwd, timeoutMs }) {
     let stderr = '';
     child.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk; });
     child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
-    const finish = code => {
+    let timedOut = false;
+    let stopping;
+    const finish = async code => {
       clearTimeout(timer);
-      resolve({ code, stdout, stderr });
+      await stopping;
+      resolve({ code: timedOut ? 'timeout' : code, stdout, stderr });
     };
     const timer = setTimeout(() => {
-      // cmd.exe starts the client as another process, which has to end as well.
-      if (WINDOWS) spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore', windowsHide: true }).on('error', () => child.kill());
-      else child.kill('SIGKILL');
+      timedOut = true;
+      stopping = stopClient(child);
+      // Wait for close before letting setup remove the temporary directory.
       child.stdout.destroy();
       child.stderr.destroy();
-      finish('timeout');
     }, timeoutMs);
     child.once('error', error => finish(error.code ?? 'error'));
     child.once('close', finish);
@@ -186,6 +208,6 @@ export async function registerClient(client, { home, env = process.env, timeoutM
     if (error instanceof SetupError) return result('failed', error.message);
     return result('failed', `Could not run the "${client}" command (${error.code ?? 'error'}).`);
   } finally {
-    rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    await rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 }

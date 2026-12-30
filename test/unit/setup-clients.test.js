@@ -19,7 +19,7 @@ import { join } from 'node:path';
 const [dir, client, ...args] = process.argv.slice(2);
 const file = join(dir, client + '.json');
 const mode = existsSync(join(dir, 'mode')) ? readFileSync(join(dir, 'mode'), 'utf8') : '';
-appendFileSync(join(dir, 'calls.jsonl'), JSON.stringify({ client, args, cwd: process.cwd() }) + '\\n');
+appendFileSync(join(dir, 'calls.jsonl'), JSON.stringify({ client, args, cwd: process.cwd(), pid: process.pid }) + '\\n');
 const entries = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
 const end = (code, out, err) => { if (out) console.log(out); if (err) console.error(err); process.exit(code); };
 if (mode === 'hang') { setInterval(() => {}, 1000); await new Promise(() => {}); }
@@ -124,7 +124,11 @@ test('a client that never answers is stopped, and nothing is added', async t => 
   const result = await registerClient('codex', { home: fake.home, env: fake.env, timeoutMs: 1_500 });
   assert.equal(result.state, 'failed');
   assert.ok(Date.now() - started < 15_000);
-  assert.ok(fake.calls().every(call => call.args[1] === 'get'));
+  const calls = fake.calls();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].args[1], 'get');
+  assert.equal(existsSync(calls[0].cwd), false, 'the client released its working directory');
+  assert.throws(() => process.kill(calls[0].pid, 0), { code: 'ESRCH' });
 });
 
 test('a missing client and a disabled entry are named as such', async t => {
